@@ -33,7 +33,7 @@ fi
 
 RAW_LOG="${TMP_DIR}/log"
 echo "Generating git log from ${LINUX_REPO_DIR}..."
-git -C "${LINUX_REPO_DIR}" log > "${RAW_LOG}"
+LC_ALL=C git -C "${LINUX_REPO_DIR}" log --format=medium --date=default > "${RAW_LOG}"
 
 mkdir -p "${OUT_DIR}"
 rm -f "${OUT_DIR}"/log.part.*
