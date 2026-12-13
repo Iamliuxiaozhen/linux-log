@@ -38,7 +38,7 @@ mkdir -p "$(dirname "${OUTPUT_FILE}")"
 
 echo "Analyzing ${#LOG_FILES[@]} log file(s) in ${LOG_DIR} (ref: ${TARGET_DATE} UTC)..."
 
-LC_ALL=C grep -h -E '^(Author:|Date:)' "${LOG_FILES[@]}" | \
+LC_ALL=C grep -h -E '^(Author:|AuthorDate:|Date:)' "${LOG_FILES[@]}" | \
   gawk -v ref_epoch="${REF_EPOCH}" -v target_date="${TARGET_DATE}" -v top_n="${TOP_N}" '
 BEGIN {
   mon["Jan"] = 1; mon["Feb"] = 2; mon["Mar"] = 3; mon["Apr"] = 4
@@ -120,7 +120,7 @@ function parse_git_date(line,   n, parts, m, d, y, t, hh, mm, ss, tz, sign, tz_h
   next
 }
 
-/^Date:[ \t]+/ && has_author {
+/^(Date|AuthorDate):[ \t]+/ && has_author {
   has_author = 0
   epoch = parse_git_date($0)
   if (epoch < 0 || epoch > upper_bound) next
