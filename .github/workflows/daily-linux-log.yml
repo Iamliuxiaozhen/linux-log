@@ -1,0 +1,56 @@
+name: Daily Linux Kernel Log
+
+on:
+  schedule:
+    - cron: '0 0 * * *'
+  workflow_dispatch:
+    inputs:
+      target_date:
+        description: 'Target date in YYYY-MM-DD (defaults to today UTC)'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  collect-and-analyze:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Determine target date
+        id: date
+        run: |
+          if [ -n "${{ inputs.target_date }}" ]; then
+            echo "target_date=${{ inputs.target_date }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "target_date=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Clone Linux kernel repository (blobless bare)
+        run: |
+          git clone --bare --filter=blob:none https://github.com/torvalds/linux.git "${{ runner.temp }}/linux.git"
+
+      - name: Collect and slice git log
+        run: |
+          ./scripts/collect_log.sh "${{ steps.date.outputs.target_date }}" "${{ runner.temp }}/linux.git"
+
+      - name: Analyze log with grep
+        run: |
+          ./scripts/analyze_log.sh "${{ steps.date.outputs.target_date }}" "stats/${{ steps.date.outputs.target_date }}.md"
+
+      - name: Commit and push results
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "log/${{ steps.date.outputs.target_date }}" "stats/${{ steps.date.outputs.target_date }}.md"
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: update linux kernel log and stats for ${{ steps.date.outputs.target_date }}"
+            git push
+          else
+            echo "No changes to commit."
+          fi
