@@ -14,21 +14,30 @@ TARGET_DATE="${1:-$(date -u +%Y-%m-%d)}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
-LOG_DIR="${LOG_DIR:-${ROOT_DIR}/log/${TARGET_DATE}}"
+LOG_ROOT="${LOG_ROOT:-${ROOT_DIR}/log}"
 OUTPUT_FILE="${2:-${ROOT_DIR}/stats/${TARGET_DATE}.md}"
 TOP_N="${TOP_N:-10}"
 
-if [[ ! -d "${LOG_DIR}" ]]; then
-  echo "Error: Log directory not found: ${LOG_DIR}" >&2
-  exit 1
-fi
-
 shopt -s nullglob
-LOG_FILES=("${LOG_DIR}"/log.part.*)
+if [[ -n "${LOG_DIR:-}" ]]; then
+  if [[ ! -d "${LOG_DIR}" ]]; then
+    echo "Error: Log directory not found: ${LOG_DIR}" >&2
+    exit 1
+  fi
+  LOG_FILES=("${LOG_DIR}"/log.part.*)
+  DATA_SOURCE="${LOG_DIR}"
+else
+  if [[ ! -d "${LOG_ROOT}" ]]; then
+    echo "Error: Log root directory not found: ${LOG_ROOT}" >&2
+    exit 1
+  fi
+  LOG_FILES=("${LOG_ROOT}/base"/log.part.* "${LOG_ROOT}"/????-??-??/log.part.*)
+  DATA_SOURCE="log/"
+fi
 shopt -u nullglob
 
 if [[ ${#LOG_FILES[@]} -eq 0 ]]; then
-  echo "Error: No log.part.* files found in ${LOG_DIR}" >&2
+  echo "Error: No log.part.* files found in ${DATA_SOURCE}" >&2
   exit 1
 fi
 
@@ -44,10 +53,10 @@ REF_TIME_STR="$(date -u -d "@${REF_EPOCH}" "+%Y-%m-%d %H:%M:%S UTC")"
 
 mkdir -p "$(dirname "${OUTPUT_FILE}")"
 
-echo "Analyzing ${#LOG_FILES[@]} log file(s) in ${LOG_DIR} (ref: ${REF_TIME_STR})..."
+echo "Analyzing ${#LOG_FILES[@]} log file(s) from ${DATA_SOURCE} (ref: ${REF_TIME_STR})..."
 
 LC_ALL=C grep -h -E '^(Author:|AuthorDate:|Date:)' "${LOG_FILES[@]}" | \
-  LC_ALL=C gawk -v ref_epoch="${REF_EPOCH}" -v ref_time_str="${REF_TIME_STR}" -v target_date="${TARGET_DATE}" -v top_n="${TOP_N}" '
+  LC_ALL=C gawk -v ref_epoch="${REF_EPOCH}" -v ref_time_str="${REF_TIME_STR}" -v data_source="${DATA_SOURCE}" -v target_date="${TARGET_DATE}" -v top_n="${TOP_N}" '
 BEGIN {
   mon["Jan"] = 1; mon["Feb"] = 2; mon["Mar"] = 3; mon["Apr"] = 4
   mon["May"] = 5; mon["Jun"] = 6; mon["Jul"] = 7; mon["Aug"] = 8
@@ -175,7 +184,7 @@ function print_top_section(title, col_name, col_val, arr, limit,   k, rank) {
 
 END {
   printf "# Linux Kernel 提交统计报告 (%s)\n\n", target_date
-  printf "> 统计基准时间: `%s` | 数据来源: `log/%s/`\n\n", ref_time_str, target_date
+  printf "> 统计基准时间: `%s` | 数据来源: `%s`\n\n", ref_time_str, data_source
 
   print "## 概览\n"
   print "| 时间范围 | 提交总数 | 参与人数 (独立邮箱) | 涉及域名数 |"
