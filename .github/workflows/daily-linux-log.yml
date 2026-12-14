@@ -27,6 +27,8 @@ jobs:
         run: |
           if [ -n "${{ inputs.target_date }}" ]; then
             echo "target_date=${{ inputs.target_date }}" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event_name }}" = "schedule" ]; then
+            echo "target_date=$(date -u -d 'yesterday' +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
           else
             echo "target_date=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
           fi
