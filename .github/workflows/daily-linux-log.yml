@@ -13,6 +13,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: daily-linux-log
+  cancel-in-progress: false
+
 jobs:
   collect-and-analyze:
     runs-on: ubuntu-latest
@@ -35,7 +39,7 @@ jobs:
 
       - name: Clone Linux kernel repository (blobless bare)
         run: |
-          git clone --bare --filter=blob:none https://github.com/torvalds/linux.git "${{ runner.temp }}/linux.git"
+          git clone --bare --filter=blob:none --single-branch --no-tags https://github.com/torvalds/linux.git "${{ runner.temp }}/linux.git"
 
       - name: Collect and slice git log
         run: |
@@ -49,7 +53,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add "log/${{ steps.date.outputs.target_date }}" "stats/${{ steps.date.outputs.target_date }}.md"
+          git add log/ "stats/${{ steps.date.outputs.target_date }}.md"
           if ! git diff --cached --quiet; then
             git commit -m "chore: update linux kernel log and stats for ${{ steps.date.outputs.target_date }}"
             git push
