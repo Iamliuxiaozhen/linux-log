@@ -32,14 +32,22 @@ if [[ ${#LOG_FILES[@]} -eq 0 ]]; then
   exit 1
 fi
 
-REF_EPOCH="${REF_EPOCH:-$(date -u -d "${TARGET_DATE} 23:59:59" +%s)}"
+TODAY_UTC="$(date -u +%Y-%m-%d)"
+if [[ -z "${REF_EPOCH:-}" ]]; then
+  if [[ "${TARGET_DATE}" == "${TODAY_UTC}" ]]; then
+    REF_EPOCH="$(date -u +%s)"
+  else
+    REF_EPOCH="$(date -u -d "${TARGET_DATE} 23:59:59" +%s)"
+  fi
+fi
+REF_TIME_STR="$(date -u -d "@${REF_EPOCH}" "+%Y-%m-%d %H:%M:%S UTC")"
 
 mkdir -p "$(dirname "${OUTPUT_FILE}")"
 
-echo "Analyzing ${#LOG_FILES[@]} log file(s) in ${LOG_DIR} (ref: ${TARGET_DATE} UTC)..."
+echo "Analyzing ${#LOG_FILES[@]} log file(s) in ${LOG_DIR} (ref: ${REF_TIME_STR})..."
 
 LC_ALL=C grep -h -E '^(Author:|AuthorDate:|Date:)' "${LOG_FILES[@]}" | \
-  gawk -v ref_epoch="${REF_EPOCH}" -v target_date="${TARGET_DATE}" -v top_n="${TOP_N}" '
+  LC_ALL=C gawk -v ref_epoch="${REF_EPOCH}" -v ref_time_str="${REF_TIME_STR}" -v target_date="${TARGET_DATE}" -v top_n="${TOP_N}" '
 BEGIN {
   mon["Jan"] = 1; mon["Feb"] = 2; mon["Mar"] = 3; mon["Apr"] = 4
   mon["May"] = 5; mon["Jun"] = 6; mon["Jul"] = 7; mon["Aug"] = 8
@@ -167,7 +175,7 @@ function print_top_section(title, col_name, col_val, arr, limit,   k, rank) {
 
 END {
   printf "# Linux Kernel 提交统计报告 (%s)\n\n", target_date
-  printf "> 统计基准时间: `%s 23:59:59 UTC` | 数据来源: `log/%s/`\n\n", target_date, target_date
+  printf "> 统计基准时间: `%s` | 数据来源: `log/%s/`\n\n", ref_time_str, target_date
 
   print "## 概览\n"
   print "| 时间范围 | 提交总数 | 参与人数 (独立邮箱) | 涉及域名数 |"
