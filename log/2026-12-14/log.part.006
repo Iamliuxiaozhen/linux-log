@@ -1,3 +1,647 @@
+    keep logging them even if they were already logged before, and after
+    that we check if there's any other inode that conflicts with them and
+    then add it again to the list of inodes to log. Skipping already logged
+    inodes fixes the issue.
+    
+    Consider the following example:
+    
+      $ mkfs.btrfs -f /dev/sdb
+      $ mount /dev/sdb /mnt
+    
+      $ mkdir /mnt/testdir                           # inode 257
+    
+      $ touch /mnt/testdir/zz                        # inode 258
+      $ ln /mnt/testdir/zz /mnt/testdir/zz_link
+    
+      $ touch /mnt/testdir/a                         # inode 259
+    
+      $ sync
+    
+      # The following 3 renames achieve the same result as a rename exchange
+      # operation (<rename_exchange> /mnt/testdir/zz_link to /mnt/testdir/a).
+    
+      $ mv /mnt/testdir/a /mnt/testdir/a/tmp
+      $ mv /mnt/testdir/zz_link /mnt/testdir/a
+      $ mv /mnt/testdir/a/tmp /mnt/testdir/zz_link
+    
+      # The following rename and file creation give the same result as a
+      # rename whiteout operation (<rename_whiteout> zz to a2).
+    
+      $ mv /mnt/testdir/zz /mnt/testdir/a2
+      $ touch /mnt/testdir/zz                        # inode 260
+    
+      $ xfs_io -c fsync /mnt/testdir/zz
+        --> results in the infinite loop
+    
+    The following steps happen:
+    
+    1) When logging inode 260, we find that its reference named "zz" was
+       used by inode 258 in the previous transaction (through the commit
+       root), so inode 258 is added to the list of conflicting indoes that
+       need to be logged;
+    
+    2) After logging inode 258, we find that its reference named "a" was
+       used by inode 259 in the previous transaction, and therefore we add
+       inode 259 to the list of conflicting inodes to be logged;
+    
+    3) After logging inode 259, we find that its reference named "zz_link"
+       was used by inode 258 in the previous transaction - we add inode 258
+       to the list of conflicting inodes to log, again - we had already
+       logged it before at step 3. After logging it again, we find again
+       that inode 259 conflicts with him, and we add again 259 to the list,
+       etc - we end up repeating all the previous steps.
+    
+    So fix this by skipping logging of conflicting inodes that were already
+    logged.
+    
+    Fixes: 6b5fc433a7ad67 ("Btrfs: fix fsync after succession of renames of different files")
+    CC: stable@vger.kernel.org # 5.1+
+    Signed-off-by: Filipe Manana <fdmanana@suse.com>
+    Reviewed-by: Josef Bacik <josef@toxicpanda.com>
+    Signed-off-by: David Sterba <dsterba@suse.com>
+
+commit d62b23c94952e78211a383b7d90ef0afbd9a3717
+Author: Josef Bacik <josef@toxicpanda.com>
+Date:   Fri Jan 17 08:57:51 2020 -0500
+
+    btrfs: set trans->drity in btrfs_commit_transaction
+    
+    If we abort a transaction we have the following sequence
+    
+    if (!trans->dirty && list_empty(&trans->new_bgs))
+            return;
+    WRITE_ONCE(trans->transaction->aborted, err);
+    
+    The idea being if we didn't modify anything with our trans handle then
+    we don't really need to abort the whole transaction, maybe the other
+    trans handles are fine and we can carry on.
+    
+    However in the case of create_snapshot we add a pending_snapshot object
+    to our transaction and then commit the transaction.  We don't actually
+    modify anything.  sync() behaves the same way, attach to an existing
+    transaction and commit it.  This means that if we have an IO error in
+    the right places we could abort the committing transaction with our
+    trans->dirty being not set and thus not set transaction->aborted.
+    
+    This is a problem because in the create_snapshot() case we depend on
+    pending->error being set to something, or btrfs_commit_transaction
+    returning an error.
+    
+    If we are not the trans handle that gets to commit the transaction, and
+    we're waiting on the commit to happen we get our return value from
+    cur_trans->aborted.  If this was not set to anything because sync() hit
+    an error in the transaction commit before it could modify anything then
+    cur_trans->aborted would be 0.  Thus we'd return 0 from
+    btrfs_commit_transaction() in create_snapshot.
+    
+    This is a problem because we then try to do things with
+    pending_snapshot->snap, which will be NULL because we didn't create the
+    snapshot, and then we'll get a NULL pointer dereference like the
+    following
+    
+    "BUG: kernel NULL pointer dereference, address: 00000000000001f0"
+    RIP: 0010:btrfs_orphan_cleanup+0x2d/0x330
+    Call Trace:
+     ? btrfs_mksubvol.isra.31+0x3f2/0x510
+     btrfs_mksubvol.isra.31+0x4bc/0x510
+     ? __sb_start_write+0xfa/0x200
+     ? mnt_want_write_file+0x24/0x50
+     btrfs_ioctl_snap_create_transid+0x16c/0x1a0
+     btrfs_ioctl_snap_create_v2+0x11e/0x1a0
+     btrfs_ioctl+0x1534/0x2c10
+     ? free_debug_processing+0x262/0x2a3
+     do_vfs_ioctl+0xa6/0x6b0
+     ? do_sys_open+0x188/0x220
+     ? syscall_trace_enter+0x1f8/0x330
+     ksys_ioctl+0x60/0x90
+     __x64_sys_ioctl+0x16/0x20
+     do_syscall_64+0x4a/0x1b0
+    
+    In order to fix this we need to make sure anybody who calls
+    commit_transaction has trans->dirty set so that they properly set the
+    trans->transaction->aborted value properly so any waiters know bad
+    things happened.
+    
+    This was found while I was running generic/475 with my modified
+    fsstress, it reproduced within a few runs.  I ran with this patch all
+    night and didn't see the problem again.
+    
+    CC: stable@vger.kernel.org # 4.4+
+    Signed-off-by: Josef Bacik <josef@toxicpanda.com>
+    Reviewed-by: David Sterba <dsterba@suse.com>
+    Signed-off-by: David Sterba <dsterba@suse.com>
+
+commit 889bfa39086e86b52fcfaa04d72c95eaeb12f9a5
+Author: Josef Bacik <josef@toxicpanda.com>
+Date:   Fri Jan 17 09:12:45 2020 -0500
+
+    btrfs: drop log root for dropped roots
+    
+    If we fsync on a subvolume and create a log root for that volume, and
+    then later delete that subvolume we'll never clean up its log root.  Fix
+    this by making switch_commit_roots free the log for any dropped roots we
+    encounter.  The extra churn is because we need a btrfs_trans_handle, not
+    the btrfs_transaction.
+    
+    CC: stable@vger.kernel.org # 5.4+
+    Reviewed-by: Filipe Manana <fdmanana@suse.com>
+    Signed-off-by: Josef Bacik <josef@toxicpanda.com>
+    Signed-off-by: David Sterba <dsterba@suse.com>
+
+commit 668e48af7a94985be7cf3b97a860d9819271d8bf
+Author: Anand Jain <anand.jain@oracle.com>
+Date:   Mon Jan 6 19:38:31 2020 +0800
+
+    btrfs: sysfs, add devid/dev_state kobject and device attributes
+    
+    New sysfs attributes that track the filesystem status of devices, stored
+    in the per-filesystem directory in /sys/fs/btrfs/FSID/devinfo . There's
+    a directory for each device, with name corresponding to the numerical
+    device id.
+    
+      in_fs_metadata    - device is in the list of fs metadata
+      missing           - device is missing (no device node or block device)
+      replace_target    - device is target of replace
+      writeable         - writes from fs are allowed
+    
+    These attributes reflect the state of the device::dev_state and created
+    at mount time.
+    
+    Sample output:
+      $ pwd
+       /sys/fs/btrfs/6e1961f1-5918-4ecc-a22f-948897b409f7/devinfo/1/
+      $ ls
+        in_fs_metadata  missing  replace_target  writeable
+      $ cat missing
+        0
+    
+    The output from these attributes are 0 or 1. 0 indicates unset and 1
+    indicates set.  These attributes are readonly.
+    
+    It is observed that the device delete thread and sysfs read thread will
+    not race because the delete thread calls sysfs kobject_put() which in
+    turn waits for existing sysfs read to complete.
+    
+    Note for device replace devid swap:
+    
+    During the replace the target device temporarily assumes devid 0 before
+    assigning the devid of the soruce device.
+    
+    In btrfs_dev_replace_finishing() we remove source sysfs devid using the
+    function btrfs_sysfs_remove_devices_attr(), so after that call
+    kobject_rename() to update the devid in the sysfs.  This adds and calls
+    btrfs_sysfs_update_devid() helper function to update the device id.
+    
+    Signed-off-by: Anand Jain <anand.jain@oracle.com>
+    Reviewed-by: David Sterba <dsterba@suse.com>
+    [ update changelog ]
+    Signed-off-by: David Sterba <dsterba@suse.com>
+
+commit 1776ad172e1ff09d4aa57daac74c56b4e1b0c636
+Author: Nikolay Borisov <nborisov@suse.com>
+Date:   Tue Nov 19 14:05:53 2019 +0200
+
+    btrfs: Refactor btrfs_rmap_block to improve readability
+    
+    Move variables to appropriate scope. Remove last BUG_ON in the function
+    and rework error handling accordingly. Make the duplicate detection code
+    more straightforward. Use in_range macro. And give variables more
+    descriptive name by explicitly distinguishing between IO stripe size
+    (size recorded in the chunk item) and data stripe size (the size of
+    an actual stripe, constituting a logical chunk/block group).
+    
+    Signed-off-by: Nikolay Borisov <nborisov@suse.com>
+    Reviewed-by: David Sterba <dsterba@suse.com>
+    Signed-off-by: David Sterba <dsterba@suse.com>
+
+commit bf2e2eb060fa29dd892fa42dd0a03f130815acf0
+Author: Nikolay Borisov <nborisov@suse.com>
+Date:   Tue Dec 10 20:00:45 2019 +0200
+
+    btrfs: Add self-tests for btrfs_rmap_block
+    
+    Add RAID1 and single testcases to verify that data stripes are excluded
+    from super block locations and that the address mapping is valid.
+    
+    Signed-off-by: Nikolay Borisov <nborisov@suse.com>
+    Reviewed-by: David Sterba <dsterba@suse.com>
+    [ update changelog ]
+    Signed-off-by: David Sterba <dsterba@suse.com>
+
+commit b3ad2c17fd80f2db3b824c28691adaaa4ffa2fc4
+Author: Nikolay Borisov <nborisov@suse.com>
+Date:   Tue Nov 19 14:05:51 2019 +0200
+
+    btrfs: selftests: Add support for dummy devices
+    
+    Add basic infrastructure to create and link dummy btrfs_devices. This
+    will be used in the pending btrfs_rmap_block test which deals with
+    the block groups.
+    
+    Calling btrfs_alloc_dummy_device will link the newly created device to
+    the passed fs_info and the test framework will free them once the test
+    is finished.
+    
+    Signed-off-by: Nikolay Borisov <nborisov@suse.com>
+    Reviewed-by: David Sterba <dsterba@suse.com>
+    Signed-off-by: David Sterba <dsterba@suse.com>
+
+commit 96a14336bd8fc13cc3db036a5745acdf3bc185f4
+Author: Nikolay Borisov <nborisov@suse.com>
+Date:   Tue Dec 10 19:57:51 2019 +0200
+
+    btrfs: Move and unexport btrfs_rmap_block
+    
+    It's used only during initial block group reading to map physical
+    address of super block to a list of logical ones. Make it private to
+    block-group.c, add proper kernel doc and ensure it's exported only for
+    tests.
+    
+    Signed-off-by: Nikolay Borisov <nborisov@suse.com>
+    Reviewed-by: David Sterba <dsterba@suse.com>
+    Signed-off-by: David Sterba <dsterba@suse.com>
+
+commit 68c467cbb2f389b6c933e235bce0d1756fc8cc34
+Author: David Sterba <dsterba@suse.com>
+Date:   Mon Dec 16 20:00:48 2019 +0100
+
+    btrfs: separate definition of assertion failure handlers
+    
+    There's a report where objtool detects unreachable instructions, eg.:
+    
+      fs/btrfs/ctree.o: warning: objtool: btrfs_search_slot()+0x2d4: unreachable instruction
+    
+    This seems to be a false positive due to compiler version. The cause is
+    in the ASSERT macro implementation that does the conditional check as
+    IS_DEFINED(CONFIG_BTRFS_ASSERT) and not an #ifdef.
+    
+    To avoid that, use the ifdefs directly.
+    
+    There are still 2 reports that aren't fixed:
+    
+      fs/btrfs/extent_io.o: warning: objtool: __set_extent_bit()+0x71f: unreachable instruction
+      fs/btrfs/relocation.o: warning: objtool: find_data_references()+0x4e0: unreachable instruction
+    
+    Co-developed-by: Josh Poimboeuf <jpoimboe@redhat.com>
+    Signed-off-by: Josh Poimboeuf <jpoimboe@redhat.com>
+    Reported-by: Randy Dunlap <rdunlap@infradead.org>
+    Signed-off-by: David Sterba <dsterba@suse.com>
+
+commit 18c48e6d5bb21558ea7f9bcc8e263b83fbad127a
+Author: Tony Lindgren <tony@atomide.com>
+Date:   Thu Dec 12 09:46:12 2019 -0800
+
+    ARM: dts: Configure interconnect target module for omap4 sham
+    
+    We can now probe devices with device tree only configuration using
+    ti-sysc interconnect target module driver. Let's configure the
+    module, but keep the legacy "ti,hwmods" peroperty to avoid new boot
+    time warnings. The legacy property will be removed in later patches
+    together with the legacy platform data.
+    
+    Cc: Tero Kristo <t-kristo@ti.com>
+    Signed-off-by: Tony Lindgren <tony@atomide.com>
+
+commit 30c2d7ca3fbcee7920979097b2d9bd5b0114ff68
+Author: Tony Lindgren <tony@atomide.com>
+Date:   Thu Dec 12 09:46:11 2019 -0800
+
+    ARM: dts: Configure omap5 rng to probe with ti-sysc
+    
+    This is similar to dra7 and omap4 with different clock naming
+    and module address.
+    
+    Cc: devicetree@vger.kernel.org
+    Cc: Rob Herring <robh+dt@kernel.org>
+    Signed-off-by: Tony Lindgren <tony@atomide.com>
+
+commit fbb8bb8370f6fdaaaccf85201f4ee2a665aae42d
+Author: Tony Lindgren <tony@atomide.com>
+Date:   Thu Dec 12 09:46:11 2019 -0800
+
+    ARM: dts: Configure omap4 rng to probe with ti-sysc
+    
+    Add RNG interconnect data for omap4 similar to what dra7 has. The
+    clock is OMAP4_CM_L4SEC_RNG_CLKCTRL_OFFSET at offset address 0x01c0,
+    which matches what dra7 also has with DRA7_L4SEC_CLKCTRL_INDEX(0x1c0).
+    
+    Note that we need to also add the related l4_secure clock entries.
+    I've only added RNG, the others can be added as they get tested.
+    They are probably very similar to what we already have for dra7
+    in dra7_l4sec_clkctrl_regs[].
+    
+    With the clock tagged CLKF_SOC_NONSEC, clock is set disabled for secure
+    devices and clk_get() will fail. Additionally we disable the RNG target
+    module on droid4 to avoid introducing new boot time warnings.
+    
+    Cc: devicetree@vger.kernel.org
+    Cc: Rob Herring <robh+dt@kernel.org>
+    Signed-off-by: Tony Lindgren <tony@atomide.com>
+
+commit 723a567f43b8ffa8089009bc8a260cc6f963661e
+Author: Tony Lindgren <tony@atomide.com>
+Date:   Thu Dec 12 09:46:10 2019 -0800
+
+    ARM: dts: Add missing omap5 secure clocks
+    
+    The secure clocks on omap5 are similar to what we already have for dra7
+    with dra7_l4sec_clkctrl_regs and documented in the omap5432 TRM in
+    "Table 3-1044. CORE_CM_CORE Registers Mapping Summary".
+    
+    The secure clocks are part of the l4per clock manager. As the l4per
+    clock manager has now two clock domains as children, let's also update
+    the l4per clockdomain node name to follow the "clock" node naming with
+    a domain specific compatible property.
+    
+    Compared to omap4, omap5 has more clocks working in hardare autogating
+    mode.
+    
+    Cc: devicetree@vger.kernel.org
+    Cc: Rob Herring <robh+dt@kernel.org>
+    Acked-by: Stephen Boyd <sboyd@kernel.org>
+    Signed-off-by: Tony Lindgren <tony@atomide.com>
+
+commit cfcbc2dbb70826b91aa45ae37168b2db2aac1803
+Author: Tony Lindgren <tony@atomide.com>
+Date:   Thu Dec 12 09:46:10 2019 -0800
+
+    ARM: dts: Add missing omap4 secure clocks
+    
+    The secure clocks on omap4 are similar to what we already have for dra7
+    in dra7_l4sec_clkctrl_regs and documented in the omap4460 TRM "Table
+    3-1346 L4PER_CM2 Registers Mapping Summary".
+    
+    The secure clocks are part of the l4_per clock manager. As the l4_per
+    clock manager has now two clock domains as children, let's also update
+    the l4_per clockdomain node name to follow the "clock" node naming with
+    a domain specific compatible property.
+    
+    Cc: devicetree@vger.kernel.org
+    Cc: Rob Herring <robh+dt@kernel.org>
+    Acked-by: Stephen Boyd <sboyd@kernel.org>
+    Signed-off-by: Tony Lindgren <tony@atomide.com>
+
+commit b0b03951544534d6d9ad4aa2787eefec988fff20
+Author: Raag Jadav <raagjadav@gmail.com>
+Date:   Sun Jan 19 16:58:59 2020 +0530
+
+    ARM: dts: am43x-epos-evm: set data pin directions for spi0 and spi1
+    
+    Set d0 and d1 pin directions for spi0 and spi1 as per their pinmux.
+    
+    Signed-off-by: Raag Jadav <raagjadav@gmail.com>
+    Signed-off-by: Tony Lindgren <tony@atomide.com>
+
+commit 3543d7ddd55fe12c37e8a9db846216c51846015b
+Author: Marc Zyngier <maz@kernel.org>
+Date:   Thu Jan 23 14:51:12 2020 +0000
+
+    arm64: dts: fast models: Fix FVP PCI interrupt-map property
+    
+    The interrupt map for the FVP's PCI node is missing the
+    parent-unit-address cells for each of the INTx entries, leading to the
+    kernel code failing to parse the entries correctly.
+    
+    Add the missing zero cells, which are pretty useless as far as the GIC
+    is concerned, but that the spec requires. This allows INTx to be usable
+    on the model, and VFIO to work correctly.
+    
+    Fixes: fa083b99eb28 ("arm64: dts: fast models: Add DTS fo Base RevC FVP")
+    Signed-off-by: Marc Zyngier <maz@kernel.org>
+    Signed-off-by: Sudeep Holla <sudeep.holla@arm.com>
+
+commit c37baa06f8a970e4a533d41f7d33e5e57de5ad25
+Author: Andrew F. Davis <afd@ti.com>
+Date:   Wed Jan 22 12:20:17 2020 -0500
+
+    ARM: OMAP2+: Fix undefined reference to omap_secure_init
+    
+    omap_secure_init() is now called from all OMAP2+ platforms during their
+    init_early() call. This function is in omap-secure.o so include that
+    in the build for these platforms.
+    
+    Fixes: db711893eac8 ("ARM: OMAP2+: Add omap_secure_init callback hook for secure initialization")
+    Reported-by: Dan Murphy <dmurphy@ti.com>
+    Signed-off-by: Andrew F. Davis <afd@ti.com>
+    Tested-by: Dan Murphy <dmurphy@ti.com>
+    Signed-off-by: Tony Lindgren <tony@atomide.com>
+
+commit 81563bed1e11a184a753148c0e7dfc5e26a71981
+Author: Ooi, Joyce <joyce.ooi@intel.com>
+Date:   Sat Jan 4 01:01:55 2020 +0800
+
+    MAINTAINERS: Replace Tien Hock Loh as Altera PIO maintainer
+    
+    This patch is to replace Tien Hock Loh as Altera PIO maintainer as he
+    has moved to a different role.
+    
+    Signed-off-by: Ooi, Joyce <joyce.ooi@intel.com>
+    Link: https://lore.kernel.org/r/20200103170155.100743-1-joyce.ooi@intel.com
+    Acked-by: Tien Hock Loh <tien.hock.loh@intel.com>
+    Signed-off-by: Linus Walleij <linus.walleij@linaro.org>
+
+commit 207270dd0b2d593a8b92043c9bcdabb42111fcc3
+Author: Dan Callaghan <dan.callaghan@opengear.com>
+Date:   Tue Jan 21 10:12:17 2020 +1000
+
+    gpiolib: hold gpio devices lock until ->descs array is initialised
+    
+    If a driver consuming the GPIO chip is being probed at the same time as
+    the GPIO driver is registering the chip, it is possible for the
+    consuming driver to see the ->descs array in an uninitialised state.
+    For example, the gpio-keys-polled driver can fail like this:
+    
+        kernel: gpiod_request: invalid GPIO (no device)
+        kernel: gpio-keys-polled PRP0001:07: failed to get gpio: -22
+        kernel: gpio-keys-polled: probe of PRP0001:07 failed with error -22
+    
+    This patch makes gpiochip_add() hold the lock protecting gpio_devices
+    until it has finished setting desc->gdev on the newly inserted list
+    entry.
+    
+    Signed-off-by: Dan Callaghan <dan.callaghan@opengear.com>
+    Link: https://lore.kernel.org/r/20200121001216.15964-1-dan.callaghan@opengear.com
+    Signed-off-by: Linus Walleij <linus.walleij@linaro.org>
+
+commit 0d311d8b93cfc8ab36aa11f09e15a5fe87147c02
+Author: Sachin agarwal <asachin591@gmail.com>
+Date:   Sat Jan 18 16:23:19 2020 +0530
+
+    gpio: aspeed-sgpio: fixed typos
+    
+    This fixes some various typos.
+    
+    Signed-off-by: Sachin Agarwal <asachin591@gmail.com>
+    Link: https://lore.kernel.org/r/20200118105319.68637-1-sachinagarwal@sachins-MacBook-2.local
+    Signed-off-by: Linus Walleij <linus.walleij@linaro.org>
+
+commit 06e26b75f5e613b400116fdb7ff6206a681ab271
+Author: Peng Fan <peng.fan@nxp.com>
+Date:   Wed Dec 18 12:43:53 2019 +0000
+
+    pinctrl: mvebu: armada-37xx: use use platform api
+    
+    platform_irq_count() and platform_get_irq() is the more generic
+    way (independent of device trees) to determine the count of available
+    interrupts. So use this instead.
+    
+    As platform_irq_count() might return an error code (which
+    of_irq_count doesn't) some additional handling is necessary.
+    
+    Signed-off-by: Peng Fan <peng.fan@nxp.com>
+    Link: https://lore.kernel.org/r/1576672860-14420-1-git-send-email-peng.fan@nxp.com
+    Signed-off-by: Linus Walleij <linus.walleij@linaro.org>
+
+commit 322e929d196c27fa1bd50b389b800e9c30419bde
+Merge: 18451f9f9e58 c052bf82c6b0
+Author: Rafael J. Wysocki <rafael.j.wysocki@intel.com>
+Date:   Thu Jan 23 16:00:56 2020 +0100
+
+    Merge back new material related to system-wide PM for v5.6.
+
+commit 72780ce5f1a4189f3c8dcfb1c596c65146452668
+Author: Linus Walleij <linusw@kernel.org>
+Date:   Mon Jan 13 23:08:00 2020 +0100
+
+    gpio: Drop the chained IRQ handler assign function
+    
+    gpiochip_set_chained_irqchip() would assign a chained handler
+    to a GPIO chip. We now populate struct gpio_irq_chip for all
+    chained GPIO irqchips so drop this function.
+    
+    Cc: Andy Shevchenko <andriy.shevchenko@linux.intel.com>
+    Signed-off-by: Linus Walleij <linus.walleij@linaro.org>
+    Link: https://lore.kernel.org/r/20200113220800.77817-1-linus.walleij@linaro.org
+    Signed-off-by: Linus Walleij <linus.walleij@linaro.org>
+
+commit d5331ec2cc6e8b79b8b0027091d1ebb395e833b5
+Author: Maxim Kiselev <bigunclemax@gmail.com>
+Date:   Wed Jan 15 10:38:11 2020 +0300
+
+    gpio: mvebu: clear irq in edge cause register before unmask edge irq
+    
+    When input GPIO set from 0 to 1, the interrupt bit asserted in the GPIO
+    Interrupt Cause Register (ICR) even if the corresponding interrupt
+    masked in the GPIO Interrupt Mask Register.
+    
+    Because interrupt mask register only affects assertion of the interrupt
+    bits in Main Interrupt Cause Register and it does not affect the
+    setting of bits in the GPIO ICR.
+    
+    So, there is problem, when we unmask interrupt with already
+    asserted bit in the GPIO ICR, then false interrupt immediately occurs
+    even if GPIO don't change their value since last unmask.
+    
+    Signed-off-by: Maxim Kiselev <bigunclemax@gmail.com>
+    Link: https://lore.kernel.org/r/20200115073811.24438-1-bigunclemax@gmail.com
+    Signed-off-by: Linus Walleij <linus.walleij@linaro.org>
+
+commit 1697d98124819aab09b86602978bd4f50e101e2d
+Author: Bingbu Cao <bingbu.cao@intel.com>
+Date:   Sun Jan 19 05:26:55 2020 +0100
+
+    media: staging/intel-ipu3: remove TODO item about acronyms
+    
+    The Imgu acronyms are moved from header file into Document by previous
+    commit b8726aea59de ("media: ipu3: update meta format documentation"), so
+    the item can be removed from TODO list now.
+    
+    [Sakari Ailus: Use commit [0-9a-f]{12} plus subject]
+    
+    Signed-off-by: Bingbu Cao <bingbu.cao@intel.com>
+    Signed-off-by: Sakari Ailus <sakari.ailus@linux.intel.com>
+    Signed-off-by: Mauro Carvalho Chehab <mchehab+huawei@kernel.org>
+
+commit 5adf3edde812e1eeef2492893b0e88224695ba03
+Author: Sakari Ailus <sakari.ailus@linux.intel.com>
+Date:   Mon Oct 21 09:29:26 2019 +0200
+
+    media: v4l2-fwnode: Print the node name while parsing endpoints
+    
+    Print the node name during endpoint parsing for better debuggability.
+    
+    Signed-off-by: Sakari Ailus <sakari.ailus@linux.intel.com>
+    Signed-off-by: Mauro Carvalho Chehab <mchehab+huawei@kernel.org>
+
+commit eec6d97d6da400226529f4748fb8998bb69a5bbf
+Author: Anson Huang <Anson.Huang@nxp.com>
+Date:   Wed Jan 15 09:39:07 2020 +0800
+
+    pinctrl: freescale: Add i.MX8MP pinctrl driver support
+    
+    Add the pinctrl driver support for i.MX8MP.
+    
+    Signed-off-by: Anson Huang <Anson.Huang@nxp.com>
+    Reviewed-by: Abel Vesa <abel.vesa@nxp.com>
+    Link: https://lore.kernel.org/r/1579052348-32167-2-git-send-email-Anson.Huang@nxp.com
+    Reviewed-by: Fabio Estevam <festevam@gmail.com>
+    Signed-off-by: Linus Walleij <linus.walleij@linaro.org>
+
+commit 0b09f98987568842422610f6622068c14e79b707
+Author: Bingbu Cao <bingbu.cao@intel.com>
+Date:   Fri Jan 17 09:18:30 2020 +0100
+
+    media: Revert "media: staging/intel-ipu3: make imgu use fixed running mode"
+    
+    This reverts commit e878742c83ec26ef256ebb6b36a4d44644548f25.
+    
+    Imgu should still keep the capability and flexibility to allow user to
+    run 2 video pipes, as the user may use the video pipe to capture still
+    frames with less system load and power than still pipe.
+    
+    Suggested-by: Tomasz Figa <tfiga@chromium.org>
+    Signed-off-by: Bingbu Cao <bingbu.cao@intel.com>
+    Signed-off-by: Sakari Ailus <sakari.ailus@linux.intel.com>
+    Signed-off-by: Mauro Carvalho Chehab <mchehab+huawei@kernel.org>
+
+commit 364efd0db7c336c6defc885e077e73e83daca999
+Author: Anson Huang <Anson.Huang@nxp.com>
+Date:   Wed Jan 15 09:39:06 2020 +0800
+
+    dt-bindings: imx: Add pinctrl binding doc for i.MX8MP
+    
+    Add binding doc for i.MX8MP pinctrl driver.
+    
+    Signed-off-by: Anson Huang <Anson.Huang@nxp.com>
+    Reviewed-by: Abel Vesa <abel.vesa@nxp.com>
+    Reviewed-by: Rob Herring <robh@kernel.org>
+    Link: https://lore.kernel.org/r/1579052348-32167-1-git-send-email-Anson.Huang@nxp.com
+    Signed-off-by: Linus Walleij <linus.walleij@linaro.org>
+
+commit a03003c528e6996b90de5b60ee2864565a917186
+Author: Julia Lawall <Julia.Lawall@inria.fr>
+Date:   Wed Jan 1 08:43:24 2020 +0100
+
+    media: mt9v111: constify copied structure
+    
+    The mt9v111_def_fmt structure is only copied into another structure,
+    so make it const.
+    
+    The opportunity for this change was found using Coccinelle.
+    
+    Signed-off-by: Julia Lawall <Julia.Lawall@inria.fr>
+    Acked-by: Jacopo Mondi <jacopo+renesas@jmondi.org>
+    Signed-off-by: Sakari Ailus <sakari.ailus@linux.intel.com>
+    Signed-off-by: Mauro Carvalho Chehab <mchehab+huawei@kernel.org>
+
+commit 366950eeb6ee7ba6693129899452e0ba890cbe4d
+Author: Kevin Hao <haokexin@gmail.com>
+Date:   Mon Jan 20 17:56:25 2020 +0800
+
+    gpiolib: Lower verbosity when allocating hierarchy irq
+    
+    In the current codes, the following 3 lines would be output to
+    the console for each irq line.
+      gpio gpiochip0: (gpio_thunderx): allocate IRQ 10, hwirq 0
+      gpio gpiochip0: (gpio_thunderx): found parent hwirq 245784
+      gpio gpiochip0: (gpio_thunderx): alloc_irqs_parent for 10 parent hwirq 245784
+    
+    In general, there are about tens of irq lines for each gpio chip,
+    and then it would emit so many insignificant log in the boot process.
+    These infos are more suitable for the dbg purpose. So change these
+    to the dbg level. With this change, about 200 lines are suppressed
+    on my Marvell cn96xx board.
+    
     Signed-off-by: Kevin Hao <haokexin@gmail.com>
     Link: https://lore.kernel.org/r/20200120095625.25164-1-haokexin@gmail.com
     Signed-off-by: Linus Walleij <linus.walleij@linaro.org>
@@ -2362839,749 +2363483,4 @@ Author: Christian König <christian.koenig@amd.com>
 Date:   Mon Aug 6 14:25:32 2018 +0200
 
     drm/scheduler: move entity handling into separate file
-    
-    This is complex enough on it's own. Move it into a separate C file.
-    
-    Signed-off-by: Christian König <christian.koenig@amd.com>
-    Reviewed-by: Huang Rui <ray.huang@amd.com>
-    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
-
-commit 8acc7254577a3007029b4f13c759bf07d6719075
-Author: Christian König <christian.koenig@amd.com>
-Date:   Tue Aug 14 09:41:12 2018 +0200
-
-    drm/scheduler: trivial error handling fix
-    
-    Return -ENOMEM when allocating the rq_list fails.
-    
-    Signed-off-by: Christian König <christian.koenig@amd.com>
-    Reviewed-by: Huang Rui <ray.huang@amd.com>
-    Reviewed-by: Andrey Grodzovsky <andrey.grodzovsky@amd.com>
-    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
-
-commit ff30e9e8509cb877dc7cbc776b36c70f5bdd290f
-Author: Dan Carpenter <error27@gmail.com>
-Date:   Fri Aug 10 18:50:32 2018 +0800
-
-    drm/amdgpu: fix integer overflow test in amdgpu_bo_list_create()
-    
-    We accidentally left out the size of the amdgpu_bo_list struct.  It
-    could lead to memory corruption on 32 bit systems.  You'd have to
-    pick the absolute maximum and set "num_entries == 59652323" then size
-    would wrap to 16 bytes.
-    
-    Fixes: 920990cb080a ("drm/amdgpu: allocate the bo_list array after the list")
-    Signed-off-by: Dan Carpenter <dan.carpenter@oracle.com>
-    Reviewed-by: Huang Rui <ray.huang@amd.com>
-    Reviewed-by: Bas Nieuwenhuizen <basni@chromium.org>
-    Signed-off-by: Huang Rui <ray.huang@amd.com>
-    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
-
-commit e51ee68ff2eef2a0117a26ec28d64f86081df4e8
-Author: Rex Zhu <Rex.Zhu@amd.com>
-Date:   Mon Aug 13 18:37:39 2018 +0800
-
-    drm/amd/pp: OverDrive gfx domain voltage on Tonga
-    
-    Also ajust the gfx domain voltage on Tonga when user overdriver
-    the voltage.
-    
-    For Tonga, Driver do not update user's setting to voltage table
-    in smu, we only pick up a minimum value from voltage table that
-    not less than the user's setting.
-    
-    v2: fix a typo
-    
-    Acked-by: Alex Deucher <alexander.deucher@amd.com>
-    Signed-off-by: Rex Zhu <Rex.Zhu@amd.com>
-    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
-
-commit a54594752ad48de75dc0158f0c9b124177235efc
-Author: Rex Zhu <Rex.Zhu@amd.com>
-Date:   Tue Aug 14 17:31:09 2018 +0800
-
-    drm/amdgpu: Cancel the delay work when suspend
-    
-    Cancel the delay work to avoid the corner case that
-    ib test was not running when suspend
-    
-    Reviewed-by: Christian König <christian.koenig@amd.com>
-    Signed-off-by: Rex Zhu <Rex.Zhu@amd.com>
-    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
-
-commit 6dddaeef4f9e0445a75261f88e29de5a24e302c6
-Author: Alex Deucher <alexander.deucher@amd.com>
-Date:   Tue Aug 14 11:44:44 2018 -0500
-
-    drm/amdgpu: remove experimental flag for vega20
-    
-    Now that PSP and SMU support is in place.
-    
-    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
-
-commit 3082be1aeaeef52a907b9d5bff3c50011504c687
-Author: Feifei Xu <Feifei.Xu@amd.com>
-Date:   Tue Aug 14 10:33:25 2018 +0800
-
-    drm/amdgpu/psp: Enlarge PSP TMR SIZE from 3M to 4M.
-    
-    Enlarge the PSP TMR SIZE to 4M for dual UVD fw front-door loading.
-    
-    Signed-off-by: Feifei Xu <Feifei.Xu@amd.com>
-    Reviewed-by: Evan Quan <evan.quan@amd.com>
-    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
-
-commit 218a9fbc8a28f63dc0990070b81ad5574e87846c
-Author: Evan Quan <evan.quan@amd.com>
-Date:   Wed Jul 18 16:00:03 2018 +0800
-
-    drm/amdgpu: update vega20 sdma golden settings
-    
-    Updated vega20 SDMA0 and SDMA1 golden settings.
-    
-    Signed-off-by: Evan Quan <evan.quan@amd.com>
-    Signed-off-by: Feifei Xu <Feifei.Xu@amd.com>
-    Reviewed-by: Hawking Zhang <Hawking.Zhang@amd.com>
-    Reviewed-by: Alex Deucher <alexander.deucher@amd.com>
-    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
-
-commit 54d682d9a5b357eb711994fa94ef1bc44d7ce9d9
-Author: Feifei Xu <Feifei.Xu@amd.com>
-Date:   Thu Jul 26 12:31:34 2018 +0800
-
-    drm/amdgpu/gfx9: Update gfx9 golden settings.
-    
-    Update the goldensettings for vega20.
-    
-    Signed-off-by: Feifei Xu <Feifei.Xu@amd.com>
-    Signed-off-by: Evan Quan <evan.quan@amd.com>
-    Reviewed-by: Hawking Zhang <Hawking.Zhang@amd.com>
-    Reviewed-by: Alex Deucher <alexander.deucher@amd.com>
-    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
-
-commit ff50e15b00b0d107df58d0f95065015196015543
-Author: Evan Quan <evan.quan@amd.com>
-Date:   Fri Aug 10 14:27:56 2018 +0800
-
-    drm/amd/powerplay: added voltage boot time calibration
-    
-    Run AFLL BTC after upload pptable and before enabling
-    all smu features.
-    
-    Signed-off-by: Evan Quan <evan.quan@amd.com>
-    Reviewed-by: Rex Zhu <Rex.Zhu@amd.com>
-    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
-
-commit efa7ac67a80f31a35c6c3e2b40841439bf107fa2
-Author: Evan Quan <evan.quan@amd.com>
-Date:   Mon Jul 30 14:01:00 2018 +0800
-
-    drm/amd/powerplay: remove max DCEFCLK limitation
-    
-    The latest SMU fw removes the limitation that required
-    UCLK >= DCEFCLK.
-    
-    Signed-off-by: Evan Quan <evan.quan@amd.com>
-    Acked-by: Alex Deucher <alexander.deucher@amd.com>
-    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
-
-commit 16ed0ff2755c852c3222bf53d4a0d97f3665733e
-Author: Evan Quan <evan.quan@amd.com>
-Date:   Fri Jul 20 10:56:21 2018 +0800
-
-    drm/amd/powerplay: allow slow switch only if NBPState enabled
-    
-    Otherwise there may be potential SMU performance issues.
-    
-    Signed-off-by: Evan Quan <evan.quan@amd.com>
-    Reviewed-by: Rex Zhu <Rex.Zhu@amd.com>
-    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
-
-commit 5d923a692868609f77db4873a3ff4420853cb38c
-Author: Evan Quan <evan.quan@amd.com>
-Date:   Fri Jul 20 10:53:31 2018 +0800
-
-    drm/amd/powerplay: correct the argument for PPSMC_MSG_SetUclkFastSwitch
-    
-    The argument was set wrongly. Fast/slow switch was asked when there is
-    actually a slow/fast switch needed.
-    
-    Signed-off-by: Evan Quan <evan.quan@amd.com>
-    Reviewed-by: Rex Zhu <Rex.Zhu@amd.com>
-    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
-
-commit d940def9ab1f02bb421e02f3e9137153705a79e6
-Author: Evan Quan <evan.quan@amd.com>
-Date:   Thu Jul 19 18:40:25 2018 +0800
-
-    drm/amd/powerplay: avoid enabling/disabling uvd/vce dpm twice
-    
-    For vega20, there are two UVD rings which share one powerplay instance.
-    Under some case(two rings used parallel), the uvd dpm is disabled twice
-    which causes the SMC hang.
-    
-    Signed-off-by: Evan Quan <evan.quan@amd.com>
-    Reviewed-by: Rex Zhu <rezhu@amd.com>
-    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
-
-commit be6a55a11af64fc07e478ba0f964bef76521293b
-Author: Evan Quan <evan.quan@amd.com>
-Date:   Wed Jul 18 10:59:02 2018 +0800
-
-    drm/amd/powerplay: remove setting soc floor voltage before sending pptable
-    
-    SOC voltage is not able to switch and forced to low 0.8V when running HEVC.
-    Thus the test failed.
-    
-    Signed-off-by: Evan Quan <evan.quan@amd.com>
-    Reviewed-by: Rex Zhu <rezhu@amd.com>
-    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
-
-commit 3490738f9be9e20ac44dff4e76ed63762453ef68
-Author: Evan Quan <evan.quan@amd.com>
-Date:   Tue Jul 17 10:22:37 2018 +0800
-
-    drm/amd/powerplay: enable fclk ss by default
-    
-    Set fclk ss as enabled on default.
-    
-    Signed-off-by: Evan Quan <evan.quan@amd.com>
-    Reviewed-by: Rex Zhu <rezhu@amd.com>
-    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
-
-commit 0df5295c99de7bd092392bc6f902db26baf99042
-Author: Likun Gao <Likun.Gao@amd.com>
-Date:   Mon Jul 9 13:47:04 2018 -0500
-
-    drm/amdgpu/vg20: Change the load type of vega20 to psp (v2)
-    
-    Modified the vega20 load type to psp now that psp
-    support is implemented.
-    
-    v2: squash in fixes history (Alex)
-    
-    Signed-off-by: Likun Gao <Likun.Gao@amd.com>
-    Reviewed-by: Feifei Xu <Feifei.Xu@amd.com>
-    Reviewed-by: Hawking Zhang <Hawking.Zhang@amd.com>
-    Reviewed-by: Huang Rui <ray.huang@amd.com>
-    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
-
-commit 654f761cfa0454bbfdf50d5ed6dc004c92114a97
-Author: Feifei Xu <Feifei.Xu@amd.com>
-Date:   Fri May 11 14:54:50 2018 +0800
-
-    drm/amdgpu: Add psp 11.0 support for vega20. (v2)
-    
-    Add psp 11.0 code for vega20 and enable it.  PSP is the
-    security processor for the GPU.  It handles firmware
-    loading and GPU resets among other things.
-    
-    v2: whitespace fix, enable support, adjust reg includes (Alex)
-    
-    Signed-off-by: Feifei Xu <Feifei.Xu@amd.com>
-    Reviewed-by: Alex Deucher <alexander.deucher@amd.com>
-    Reviewed-by: Huang Rui <ray.huang@amd.com>
-    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
-
-commit a6637313c7bf013d30fc7d501a19a93fddab7b5f
-Author: Evan Quan <evan.quan@amd.com>
-Date:   Wed May 2 15:45:54 2018 +0800
-
-    drm/amdgpu: enable vega20 powerplay support
-    
-    Signed-off-by: Evan Quan <evan.quan@amd.com>
-    Reviewed-by: Huang Rui <ray.huang@amd.com>
-    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
-
-commit 8c191fe3d55309f0bd12ab5fa6f2272675a89f41
-Author: Evan Quan <evan.quan@amd.com>
-Date:   Mon May 21 10:43:31 2018 +0800
-
-    drm/amd/powerplay: update vega20 clocks threshold settings on power state adjust
-    
-    UVD, VCE and SOC clocks need to be taken into consideration. Also, the
-    thresholds need be updated correspondingly when stable power state is selected.
-    
-    Signed-off-by: Evan Quan <evan.quan@amd.com>
-    Reviewed-by: Alex Deucher <alexander.deucher@amd.com>
-    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
-
-commit acd116243a0da2a082dabd920ec68d782390d66d
-Author: Evan Quan <evan.quan@amd.com>
-Date:   Mon May 21 10:24:57 2018 +0800
-
-    drm/amd/powerplay: revise vega20 PPSMC_MSG_SetSoftMin/[Max]ByFreq settings
-    
-    UVD, VCE and Socclk also need to be taken into consideration when
-    setting PPSMC_MSG_SetSoftMinByFreq and PPSMC_MSG_SetSoftMaxByFreq.
-    
-    Signed-off-by: Evan Quan <evan.quan@amd.com>
-    Reviewed-by: Alex Deucher <alexander.deucher@amd.com>
-    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
-
-commit d617d4d73043bc4cbc316a7a1b4370fa5bc26a31
-Author: Evan Quan <evan.quan@amd.com>
-Date:   Mon May 21 10:19:06 2018 +0800
-
-    drm/amd/powerplay: new interfaces for overdrive vega20 sclk and mclk
-    
-    Add support for the new SMU firmware interface for clock adjustment.
-    
-    Signed-off-by: Evan Quan <evan.quan@amd.com>
-    Reviewed-by: Alex Deucher <alexander.deucher@amd.com>
-    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
-
-commit 7dd67c0d4200a333aa7f6fc9b077f423654987dd
-Author: Evan Quan <evan.quan@amd.com>
-Date:   Mon May 21 10:16:41 2018 +0800
-
-    drm/amd/powerplay: initialize vega20 overdrive settings
-    
-    The initialized overdrive settings are taken from vbios and SMU(
-    by PPSMC_MSG_TransferTableSmu2Dram).
-    
-    Signed-off-by: Evan Quan <evan.quan@amd.com>
-    Reviewed-by: Alex Deucher <alexander.deucher@amd.com>
-    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
-
-commit bc9b8c45b86ff24c34ad7e6a320ad11507ca9f63
-Author: Evan Quan <evan.quan@amd.com>
-Date:   Fri May 11 16:10:51 2018 +0800
-
-    drm/amd/powerplay: conv the vega20 pstate sclk/mclk into necessary 10KHz unit
-    
-    Powerplay uses 10KHz units.
-    
-    Signed-off-by: Evan Quan <evan.quan@amd.com>
-    Reviewed-by: Rex Zhu <Rex.Zhu@amd.com>
-    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
-
-commit 8dd97d6bc2c5875a365fbe0f4f00de3ae62390e2
-Author: Evan Quan <evan.quan@amd.com>
-Date:   Wed May 9 11:14:06 2018 +0800
-
-    drm/amd/powerplay: add vega20 pre_display_config_changed callback
-    
-    fix possible handshake hang and video playback crash
-    
-    Corner cases:
-     - Handshake between SMU and DCE causes hangs when CRTC is not
-       enabled
-     - System crash occurs when starting 4K playback with Movies and TV
-       in an SLS configuration
-    
-    Signed-off-by: Evan Quan <evan.quan@amd.com>
-    Reviewed-by: Alex Deucher <alexander.deucher@amd.com>
-    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
-
-commit b8497699ef8a1858e7246bf1abfa0c84a479f665
-Author: Evan Quan <evan.quan@amd.com>
-Date:   Tue May 8 18:23:16 2018 +0800
-
-    drm/amd/powerplay: export vega20 stable pstate clocks
-    
-    Needed for querying the stable pstate clocks.
-    
-    Signed-off-by: Evan Quan <evan.quan@amd.com>
-    Reviewed-by: Alex Deucher <alexander.deucher@amd.com>
-    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
-
-commit fff7e3e049d897801addf2e9051b3f26e48bdf46
-Author: Evan Quan <evan.quan@amd.com>
-Date:   Tue May 8 18:27:03 2018 +0800
-
-    drm/amd/powerplay: correct force clock level related settings for vega20 (v2)
-    
-    1. The min/max level is determined by soft_min_level/soft_max_level.
-    2. Vega20 comes with pptable v3 which has no vdd related
-    table(vdd_dep_on_socclk, vdd_dep_on_mclk) support.
-    3. Vega20 does not support separate fan feature control(enable or
-    disable).
-    
-    v2: squash in fixes:
-    - bug fix for force dpm level settings
-    - fix wrong data type
-    
-    Signed-off-by: Evan Quan <evan.quan@amd.com>
-    Reviewed-by: Alex Deucher <alexander.deucher@amd.com>
-    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
-
-commit 7c2912a26d363eb33d04b4009e857a81c918247b
-Author: Evan Quan <evan.quan@amd.com>
-Date:   Fri May 4 15:20:15 2018 +0800
-
-    drm/amd/powerplay: init vega20 uvd/vce powergate status on dpm setup
-    
-    This is essentially necessary when uvd/vce dpm is not enabled yet.
-    
-    Signed-off-by: Evan Quan <evan.quan@amd.com>
-    Reviewed-by: Alex Deucher <alexander.deucher@amd.com>
-    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
-
-commit 982b90319459c78fca0ddaac9858b2ef7bb5424c
-Author: Evan Quan <evan.quan@amd.com>
-Date:   Fri Jul 6 14:00:37 2018 -0500
-
-    drm/amd/powerplay: support workload profile query and setup for vega20
-    
-    Support the power profile API.
-    
-    Signed-off-by: Evan Quan <evan.quan@amd.com>
-    Reviewed-by: Alex Deucher <alexander.deucher@amd.com>
-    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
-
-commit da958630d530250c72bc54394ce77488acf2144c
-Author: Evan Quan <evan.quan@amd.com>
-Date:   Thu Aug 2 15:55:33 2018 -0500
-
-    drm/amd/powerplay: add the hw manager for vega20 (v3)
-    
-    hwmgr is the interface for the driver to setup state
-    structures which are used by the smu for managing the
-    power state.
-    
-    v2: squash in fixes:
-    - update set_watermarks_for_clocks_ranges to use common code
-    - drop unsupported apis
-    - correct MAX_REGULAR_DPM_NUMBER value
-    - multimonitor fixes
-    - add check for vbios pptable version
-    - revise dpm table setup
-    - init fclk dpm state
-    - Remove unused definition in vega20_hwmgr
-    - support power limit setup
-    - enable vega20 to honour DAL clock limits
-    - comment out dump_table debugging
-    v3: switch to SOC15 register access macros
-    
-    Signed-off-by: Evan Quan <evan.quan@amd.com>
-    Reviewed-by: Huang Rui <ray.huang@amd.com>
-    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
-
-commit f0e7e5e2a8e4cad91b24ae5dbcd308cd2c05382a
-Author: Evan Quan <evan.quan@amd.com>
-Date:   Fri May 11 10:56:25 2018 +0800
-
-    drm/amd/powerplay: new interfaces for ActivityMonitor table with SMU
-    
-    Vega20 has a new activity monitor table that is stored in memory.  Add
-    API to get and set the new table.
-    
-    Signed-off-by: Evan Quan <evan.quan@amd.com>
-    Reviewed-by: Alex Deucher <alexander.deucher@amd.com>
-    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
-
-commit f4eac80add11572fe36800c045a1ed1fd9132ec0
-Author: Evan Quan <evan.quan@amd.com>
-Date:   Thu Aug 2 15:52:41 2018 -0500
-
-    drm/amd/powerplay: add the smu manager for vega20 (v2)
-    
-    The SMU manager handles the driver interaction with the SMU
-    which handles clock and voltage controls.
-    
-    v2: switch to SOC15 register access macros
-        reserve space for ActivityMonitor table
-        enable SMU fw loading
-        Drop dead code from bringup
-    
-    Signed-off-by: Evan Quan <evan.quan@amd.com>
-    Reviewed-by: Huang Rui <ray.huang@amd.com>
-    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
-
-commit b9443b572c0614c54bc475abf5b3b7e6e88c1158
-Author: Evan Quan <evan.quan@amd.com>
-Date:   Wed Mar 21 16:36:08 2018 +0800
-
-    drm/amd/powerplay: add vega20_pptable.h (v2)
-    
-    v2: squash in table size fixes
-    
-    Signed-off-by: Evan Quan <evan.quan@amd.com>
-    Reviewed-by: Huang Rui <ray.huang@amd.com>
-    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
-
-commit 79df9413f7c3bc5ae305b8c08dbd048334dd6092
-Author: Evan Quan <evan.quan@amd.com>
-Date:   Wed Mar 21 16:21:51 2018 +0800
-
-    drm/amd/powerplay: add vega20_ppsmc.h (v2)
-    
-    v2: update to latest.
-    
-    Signed-off-by: Evan Quan <evan.quan@amd.com>
-    Reviewed-by: Huang Rui <ray.huang@amd.com>
-    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
-
-commit 5fef5b1e7d9b10847559bc1fcc8cc01bb84097b8
-Author: Evan Quan <evan.quan@amd.com>
-Date:   Wed Mar 21 16:16:41 2018 +0800
-
-    drm/amd/powerplay: add smu11_driver_if.h (v4)
-    
-    v2: cleanup
-    v3: fit the latest 40.6 smc fw
-    v4: update to latest.
-    
-    Signed-off-by: Evan Quan <evan.quan@amd.com>
-    Reviewed-by: Huang Rui <ray.huang@amd.com>
-    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
-
-commit 5f51ab41e7a0ca2b56080fe5e15fd3e32c96aecb
-Author: Evan Quan <evan.quan@amd.com>
-Date:   Wed Mar 21 14:10:21 2018 +0800
-
-    drm/amd/powerplay: add vega20_inc.h (v2)
-    
-    v2: use thm 11.0.2 headers
-    
-    Signed-off-by: Evan Quan <evan.quan@amd.com>
-    Reviewed-by: Huang Rui <ray.huang@amd.com>
-    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
-
-commit 7a0d7089c700fbdc1bd3da957c26c0b142536cf6
-Author: Evan Quan <evan.quan@amd.com>
-Date:   Wed May 2 15:50:10 2018 +0800
-
-    drm/amdgpu: update atomfirmware.h
-    
-    Add struct atom_smc_dpm_info_v4_3
-    
-    Signed-off-by: Evan Quan <evan.quan@amd.com>
-    Reviewed-by: Huang Rui <ray.huang@amd.com>
-    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
-
-commit fe3c948918e7e3d18eed85571d32a2f7c4b63a84
-Author: Feifei Xu <Feifei.Xu@amd.com>
-Date:   Fri Mar 23 14:44:28 2018 -0500
-
-    drm/amdgpu: Add nbio 7.4 support for vega20 (v3)
-    
-    Some register offset in nbio v7.4 are different with v7.0.
-    We need a seperate nbio_v7_4.c for vega20.
-    
-    v2: fix doorbell range for sdma (Alex)
-    v3: squash in static fix (kbuild test robot)
-    
-    Signed-off-by: Feifei Xu <Feifei.Xu@amd.com>
-    Reviewed-by: Hawking Zhang <Hawking.Zhang@amd.com>
-    Reviewed-by: Alex Deucher <alexander.deucher@amd.com>
-    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
-
-commit 25eaa565c47b229962d6c6f2212b224db188aef9
-Author: Alex Deucher <alexander.deucher@amd.com>
-Date:   Tue Apr 3 15:49:56 2018 -0500
-
-    Revert "drm/amdgpu: Add nbio support for vega20 (v2)"
-    
-    Revert this to add proper nbio 7.4 support.
-    
-    This reverts commit f5b2e1fa321eff20a9418ebd497d8a466f024a85.
-    
-    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
-
-commit e9126d09eeb514d349771c3b90c94535396ffe0a
-Author: Feifei Xu <Feifei.Xu@amd.com>
-Date:   Thu May 10 21:23:58 2018 +0800
-
-    drm/amdgpu/include: Add mp 11.0 header files. (v2)
-    
-    Add the system management controller v11.0 header files.
-    
-    v2: cleanup
-    
-    Signed-off-by: Feifei Xu <Feifei.Xu@amd.com>
-    Reviewed-by: Alex Deucher <alexander.deucher@amd.com>
-    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
-
-commit e6af616a7822294dac294d92a04772a467ef9fd7
-Author: Evan Quan <evan.quan@amd.com>
-Date:   Mon Mar 26 15:29:48 2018 +0800
-
-    drm/amdgpu/include: add thm 11.0.2 headers
-    
-    Headers for thermal controller.
-    
-    Signed-off-by: Evan Quan <evan.quan@amd.com>
-    Reviewed-by: Huang Rui <ray.huang@amd.com>
-    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
-
-commit c62d3cd0ddd629606a3830aa22e9dcc6c2a0d3bf
-Author: Feifei Xu <Feifei.Xu@amd.com>
-Date:   Wed Jan 17 19:42:33 2018 +0800
-
-    drm/amdgpu/include: Add sdma0/1 4.2 register headerfiles. (v3)
-    
-    These are the System DMA register headers for vega20.
-    
-    v2: cleanups (Alex)
-    v3: add missing licenses (Alex)
-    
-    Signed-off-by: Feifei Xu <Feifei.Xu@amd.com>
-    Acked-by: Hawking Zhang <Hawking.Zhang@amd.com>
-    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
-
-commit 1f902edecb3201eacae5e3735fe4857a987627d2
-Author: Feifei Xu <Feifei.Xu@amd.com>
-Date:   Wed Jan 17 20:05:19 2018 +0800
-
-    drm/amdgpu/include: Add nbio 7.4 header files (v4)
-    
-    v2: Cleanups (Alex)
-    v3: More updates (Alex)
-    v4: more cleanups (Alex)
-    
-    Signed-off-by: Feifei Xu <Feifei.Xu@amd.com>
-    Acked-by: Hawking Zhang <Hawking.Zhang@amd.com>
-    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
-
-commit a69e40fd824ddae4f515ca8e754882bebf644ed4
-Author: Mauro Rossi <issor.oruam@gmail.com>
-Date:   Sun Aug 12 21:43:03 2018 +0200
-
-    drm/radeon: enable ABGR and XBGR formats (v2)
-    
-    Add support for DRM_FORMAT_{A,X}BGR8888 in atombios_crtc
-    Swapping of red and blue channels is implemented for radeon chipsets:
-    DCE2/R6xx and later - crossbar registers defined where needed and used
-    DCE1/R5xx - AVIVO_D1GRPH_SWAP_RB bit is used
-    
-    (v2) Set AVIVO_D1GRPH_SWAP_RB bit in fb_format, using bitwise OR for DCE1 path
-         Use bitwise OR where required for big endian settings in fb_swap
-         Use existing code style CHIP_R600 condition, fix typo in R600 blue crossbar
-    
-    Signed-off-by: Mauro Rossi <issor.oruam@gmail.com>
-    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
-
-commit 00ecc6e6d4eeba9681ec91f9601a9ed1a68a9e7f
-Author: Mauro Rossi <issor.oruam@gmail.com>
-Date:   Sun Aug 12 21:43:02 2018 +0200
-
-    drm/amdgpu: enable ABGR and XBGR formats (v2)
-    
-    Add support for DRM_FORMAT_{A,X}BGR8888 in amdgpu with amd dc disabled
-    
-    (v2) Crossbar registers are defined and used to swap red and blue channels,
-         keeping the existing coding style in each of the dce modules.
-         After setting crossbar bits in fb_swap, use bitwise OR for big endian
-         where required in DCE6 and DCE8 which do not rely on REG_SET_FIELD()
-    
-    Signed-off-by: Mauro Rossi <issor.oruam@gmail.com>
-    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
-
-commit bcd47f60ab65c780eef44cc09c0e264453dd455e
-Author: Mauro Rossi <issor.oruam@gmail.com>
-Date:   Sun Aug 12 21:43:01 2018 +0200
-
-    drm/amd/display: enable ABGR and XBGR formats (v4)
-    
-    SURFACE_PIXEL_FORMAT_GRPH_ABGR8888 is supported in amd/display/dc/dc_hw_types.h
-    and the necessary crossbars register controls to swap red and blue channels
-    are already implemented in drm/amd/display/dc/dce/dce_mem_input.c
-    
-    (v4) Logic to handle new formats is added only in amdgpu_dm module.
-    
-    Signed-off-by: Mauro Rossi <issor.oruam@gmail.com>
-    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
-
-commit a19c3bea8ebea8f4ee740c56a6796dbcef692474
-Author: Alex Deucher <alexander.deucher@amd.com>
-Date:   Fri Aug 10 13:21:09 2018 -0500
-
-    drm/amdgpu/powerplay/vega10: enable AVFS control via ppfeaturemask
-    
-    Allow the user to disable AFVS via ppfeaturemask for debugging.
-    
-    Reviewed-by: Rex Zhu <Rex.Zhu@amd.com>
-    Reviewed-by: Huang Rui <ray.huang@amd.com>
-    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
-
-commit b4abff4bb2b43e94d7d36432d02a21ea25724bf8
-Author: Alex Deucher <alexander.deucher@amd.com>
-Date:   Fri Aug 10 13:19:26 2018 -0500
-
-    drm/amdgpu/powerplay/smu7: enable AVFS control via ppfeaturemask
-    
-    Allow the user to disable AFVS via ppfeaturemask for debugging.
-    
-    Reviewed-by: Rex Zhu <Rex.Zhu@amd.com>
-    Reviewed-by: Huang Rui <ray.huang@amd.com>
-    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
-
-commit a4ead3e5d6f37b49291b81c1016e3d6f03843f2f
-Author: Alex Deucher <alexander.deucher@amd.com>
-Date:   Fri Aug 10 13:09:43 2018 -0500
-
-    drm/amdgpu: add AVFS control to PP_FEATURE_MASK
-    
-    Add a ppfeaturemask flag to disable AVFS control.
-    
-    Reviewed-by: Rex Zhu <Rex.Zhu@amd.com>
-    Reviewed-by: Huang Rui <ray.huang@amd.com>
-    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
-
-commit 5d0e7e5caa08e1548aa39ad316202bd99bf970c4
-Author: Tony Cheng <tony.cheng@amd.com>
-Date:   Wed Jul 18 20:29:13 2018 -0400
-
-    drm/amd/display: dc 3.1.62
-    
-    Signed-off-by: Tony Cheng <tony.cheng@amd.com>
-    Reviewed-by: Steven Chiu <Steven.Chiu@amd.com>
-    Acked-by: Leo Li <sunpeng.li@amd.com>
-    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
-
-commit 56780940389a344a949d53ed7be77012a20ced7a
-Author: Leo (Sunpeng) Li <sunpeng.li@amd.com>
-Date:   Wed Aug 1 10:20:53 2018 -0400
-
-    drm/amd/display: Remove redundant non-zero and overflow check
-    
-    [Why]
-    Unsigned int is guaranteed to be >= 0, and read_channel_reply checks for
-    overflows. read_channel_reply also returns -1 on error, which is what
-    dc_link_aux_transfer is expected to return on error.
-    
-    [How]
-    Remove the if-statement. Return result of read_channel_reply directly.
-    
-    Signed-off-by: Leo (Sunpeng) Li <sunpeng.li@amd.com>
-    Reviewed-by: Mikita Lipski <Mikita.Lipski@amd.com>
-    Acked-by: Leo Li <sunpeng.li@amd.com>
-    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
-
-commit 2f14bc8968e3d97fc46bb464045d0fa8fbd2b013
-Author: Charlene Liu <charlene.liu@amd.com>
-Date:   Tue Jul 31 20:14:26 2018 -0400
-
-    drm/amd/display: add retimer log for HWQ tuning use.
-    
-    Signed-off-by: Charlene Liu <charlene.liu@amd.com>
-    Reviewed-by: Dmytro Laktyushkin <Dmytro.Laktyushkin@amd.com>
-    Acked-by: Leo Li <sunpeng.li@amd.com>
-    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
-
-commit f137586b2b2bb3ea0b9886b0929055ddef5a32f4
-Author: Dmytro Laktyushkin <Dmytro.Laktyushkin@amd.com>
-Date:   Tue Jul 17 17:15:48 2018 -0400
-
-    drm/amd/display: fix dml handling of mono8/16 pixel formats
-    
-    mono formats are treated exactly the same as equivallent bpp
-    444 formats. Dml validation however lacks 444 8 bit format
-    while dml perf param calculation lacks mono format support
-    
-    This change makes them equivallent as far as the enum is concerned
-    to avoid having to update dml
-    
-    Signed-off-by: Dmytro Laktyushkin <Dmytro.Laktyushkin@amd.com>
-    Reviewed-by: Charlene Liu <Charlene.Liu@amd.com>
-    Acked-by: Leo Li <sunpeng.li@amd.com>
-    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
-
-commit c4621988d49785849a9fa817721d960798d14e19
-Author: Dmytro Laktyushkin <Dmytro.Laktyushkin@amd.com>
-Date:   Mon Jul 30 14:41:01 2018 -0400
-
-    drm/amd/display: Add dprefclk value to dce_dccg
     

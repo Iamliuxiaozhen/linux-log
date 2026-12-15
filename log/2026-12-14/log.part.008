@@ -1,3 +1,637 @@
+    drivers/scsi/lpfc/lpfc_logmsg.h:52:52: error: format '%llu' expects argument of type 'long long unsigned int', but argument 12 has type 'dma_addr_t {aka unsigned int}' [-Werror=format=]
+    drivers/scsi/lpfc/lpfc_nvme.c: In function 'lpfc_nvme_ls_abort':
+    drivers/scsi/lpfc/lpfc_logmsg.h:52:52: error: format '%llu' expects argument of type 'long long unsigned int', but argument 11 has type 'dma_addr_t {aka unsigned int}' [-Werror=format=]
+    drivers/scsi/lpfc/lpfc_logmsg.h:52:52: error: format '%llu' expects argument of type 'long long unsigned int', but argument 12 has type 'dma_addr_t {aka unsigned int}' [-Werror=format=]
+    
+    printk has a special "%pad" format string that passes the dma address by
+    reference to solve this problem.
+    
+    Fixes: 01649561a8b4 ("scsi: lpfc: NVME Initiator: bind to nvme_fc api")
+    Signed-off-by: Arnd Bergmann <arnd@arndb.de>
+    Signed-off-by: Martin K. Petersen <martin.petersen@oracle.com>
+
+commit 90ec7c9dff07d676c0b9b499286b931005c6b051
+Author: Arnd Bergmann <arnd@arndb.de>
+Date:   Mon Feb 27 21:31:43 2017 +0100
+
+    scsi: lpfc: use div_u64 for 64-bit division
+    
+    The new debugfs output causes a link error on 32-bit architectures:
+    
+    ERROR: "__aeabi_uldivmod" [drivers/scsi/lpfc/lpfc.ko] undefined!
+    
+    This code is not performance critical, so we can simply use div_u64().
+    
+    [mkp: fixed up whitespace]
+    
+    Fixes: bd2cdd5e400f ("scsi: lpfc: NVME Initiator: Add debugfs support")
+    Fixes: 2b65e18202fd ("scsi: lpfc: NVME Target: Add debugfs support")
+    Signed-off-by: Arnd Bergmann <arnd@arndb.de>
+    Signed-off-by: Martin K. Petersen <martin.petersen@oracle.com>
+
+commit 3e761a42e19c63b624ebac94d918d8a15e07e2a7
+Author: Dave Jiang <dave.jiang@intel.com>
+Date:   Mon Feb 27 14:30:25 2017 -0800
+
+    mm, x86: fix HIGHMEM64 && PARAVIRT build config for native_pud_clear()
+    
+    Looks like I also missed the build config that includes
+    CONFIG_HIGHMEM64G && CONFIG_PARAVIRT to export the native_pud_clear()
+    dummy function.
+    
+    Fixes: a00cc7d9dd93d ("mm, x86: add support for PUD-sized transparent hugepages")
+    Link: http://lkml.kernel.org/r/148823188084.56076.17451228917824355200.stgit@djiang5-desk3.ch.intel.com
+    Signed-off-by: Dave Jiang <dave.jiang@intel.com>
+    Reported-by: Laura Abbott <labbott@redhat.com>
+    Reported-by: Boris Ostrovsky <boris.ostrovsky@oracle.com>
+    Cc: Matthew Wilcox <mawilcox@microsoft.com>
+    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
+    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
+
+commit 2959a5f726f6510d6dd7c958f8877e08d0cf589c
+Author: Jinbum Park <jinb.park7@gmail.com>
+Date:   Mon Feb 27 14:30:22 2017 -0800
+
+    mm: add arch-independent testcases for RODATA
+    
+    This patch makes arch-independent testcases for RODATA.  Both x86 and
+    x86_64 already have testcases for RODATA, But they are arch-specific
+    because using inline assembly directly.
+    
+    And cacheflush.h is not a suitable location for rodata-test related
+    things.  Since they were in cacheflush.h, If someone change the state of
+    CONFIG_DEBUG_RODATA_TEST, It cause overhead of kernel build.
+    
+    To solve the above issues, write arch-independent testcases and move it
+    to shared location.
+    
+    [jinb.park7@gmail.com: fix config dependency]
+      Link: http://lkml.kernel.org/r/20170209131625.GA16954@pjb1027-Latitude-E5410
+    Link: http://lkml.kernel.org/r/20170129105436.GA9303@pjb1027-Latitude-E5410
+    Signed-off-by: Jinbum Park <jinb.park7@gmail.com>
+    Acked-by: Kees Cook <keescook@chromium.org>
+    Cc: Ingo Molnar <mingo@redhat.com>
+    Cc: H. Peter Anvin <hpa@zytor.com>
+    Cc: Arjan van de Ven <arjan@linux.intel.com>
+    Cc: Laura Abbott <labbott@redhat.com>
+    Cc: Russell King <linux@armlinux.org.uk>
+    Cc: Valentin Rothberg <valentinrothberg@gmail.com>
+    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
+    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
+
+commit 8d85063adbb1eb3d168e226fef96995391462c20
+Author: Fabian Frederick <fabf@skynet.be>
+Date:   Mon Feb 27 14:30:19 2017 -0800
+
+    hfs: atomically read inode size
+    
+    See i_size_read() comments in include/linux/fs.h
+    
+    Link: http://lkml.kernel.org/r/20170123175245.3272-1-fabf@skynet.be
+    Signed-off-by: Fabian Frederick <fabf@skynet.be>
+    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
+    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
+
+commit b279ddc3382426f8e05068de3488a2993f68dc26
+Author: Vegard Nossum <vegard.nossum@oracle.com>
+Date:   Mon Feb 27 14:30:16 2017 -0800
+
+    mm: clarify mm_struct.mm_{users,count} documentation
+    
+    Clarify documentation relating to mm_users and mm_count, and switch to
+    kernel-doc syntax.
+    
+    Link: http://lkml.kernel.org/r/20161218123229.22952-4-vegard.nossum@oracle.com
+    Signed-off-by: Vegard Nossum <vegard.nossum@oracle.com>
+    Acked-by: Michal Hocko <mhocko@suse.com>
+    Acked-by: Peter Zijlstra (Intel) <peterz@infradead.org>
+    Acked-by: David Rientjes <rientjes@google.com>
+    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
+    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
+
+commit 388f79345502232d335467e8fa6f8e55a18844e1
+Author: Vegard Nossum <vegard.nossum@oracle.com>
+Date:   Mon Feb 27 14:30:13 2017 -0800
+
+    mm: use mmget_not_zero() helper
+    
+    We already have the helper, we can convert the rest of the kernel
+    mechanically using:
+    
+      git grep -l 'atomic_inc_not_zero.*mm_users' | xargs sed -i 's/atomic_inc_not_zero(&\(.*\)->mm_users)/mmget_not_zero\(\1\)/'
+    
+    This is needed for a later patch that hooks into the helper, but might
+    be a worthwhile cleanup on its own.
+    
+    Link: http://lkml.kernel.org/r/20161218123229.22952-3-vegard.nossum@oracle.com
+    Signed-off-by: Vegard Nossum <vegard.nossum@oracle.com>
+    Acked-by: Michal Hocko <mhocko@suse.com>
+    Acked-by: Peter Zijlstra (Intel) <peterz@infradead.org>
+    Acked-by: David Rientjes <rientjes@google.com>
+    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
+    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
+
+commit 3fce371bfac2be0396ffc1e763600e6c6b1bb52a
+Author: Vegard Nossum <vegard.nossum@oracle.com>
+Date:   Mon Feb 27 14:30:10 2017 -0800
+
+    mm: add new mmget() helper
+    
+    Apart from adding the helper function itself, the rest of the kernel is
+    converted mechanically using:
+    
+      git grep -l 'atomic_inc.*mm_users' | xargs sed -i 's/atomic_inc(&\(.*\)->mm_users);/mmget\(\1\);/'
+      git grep -l 'atomic_inc.*mm_users' | xargs sed -i 's/atomic_inc(&\(.*\)\.mm_users);/mmget\(\&\1\);/'
+    
+    This is needed for a later patch that hooks into the helper, but might
+    be a worthwhile cleanup on its own.
+    
+    (Michal Hocko provided most of the kerneldoc comment.)
+    
+    Link: http://lkml.kernel.org/r/20161218123229.22952-2-vegard.nossum@oracle.com
+    Signed-off-by: Vegard Nossum <vegard.nossum@oracle.com>
+    Acked-by: Michal Hocko <mhocko@suse.com>
+    Acked-by: Peter Zijlstra (Intel) <peterz@infradead.org>
+    Acked-by: David Rientjes <rientjes@google.com>
+    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
+    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
+
+commit f1f1007644ffc8051a4c11427d58b1967ae7b75a
+Author: Vegard Nossum <vegard.nossum@oracle.com>
+Date:   Mon Feb 27 14:30:07 2017 -0800
+
+    mm: add new mmgrab() helper
+    
+    Apart from adding the helper function itself, the rest of the kernel is
+    converted mechanically using:
+    
+      git grep -l 'atomic_inc.*mm_count' | xargs sed -i 's/atomic_inc(&\(.*\)->mm_count);/mmgrab\(\1\);/'
+      git grep -l 'atomic_inc.*mm_count' | xargs sed -i 's/atomic_inc(&\(.*\)\.mm_count);/mmgrab\(\&\1\);/'
+    
+    This is needed for a later patch that hooks into the helper, but might
+    be a worthwhile cleanup on its own.
+    
+    (Michal Hocko provided most of the kerneldoc comment.)
+    
+    Link: http://lkml.kernel.org/r/20161218123229.22952-1-vegard.nossum@oracle.com
+    Signed-off-by: Vegard Nossum <vegard.nossum@oracle.com>
+    Acked-by: Michal Hocko <mhocko@suse.com>
+    Acked-by: Peter Zijlstra (Intel) <peterz@infradead.org>
+    Acked-by: David Rientjes <rientjes@google.com>
+    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
+    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
+
+commit 522b837c672eba9e9fb69f9f52bced0256dc6697
+Author: Alexey Dobriyan <adobriyan@gmail.com>
+Date:   Mon Feb 27 14:30:05 2017 -0800
+
+    checkpatch: warn when formats use %Z and suggest %z
+    
+    vsnprintf extension %Z<foo> is non-standard C.  Suggest the use of %z
+    instead.
+    
+    Miscellanea:
+    
+     - Correct the misuse of type string PRINTF_0xDECIMAL type strings are
+       supposed to be uppercase only. Fix this and add tr/[a-z]/[A-Z] to the
+       type check in case I forget this again sometime in the future.
+    
+     - Improve the mechanism to find these defects so all 3 current checks
+       are done on the format string
+    
+    [joe@perches.com: correct the misuse of type string PRINTF_0xDECIMAL, improve the mechanism to find these defects]
+      Link: http://lkml.kernel.org/r/4e3ad74b0c9dc229b06018a2d79655308ddbbebd.1484014173.git.joe@perches.com
+    Link: http://lkml.kernel.org/r/20170109235955.GA6787@avx2
+    Signed-off-by: Alexey Dobriyan <adobriyan@gmail.com>
+    Signed-off-by: Joe Perches <joe@perches.com>
+    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
+    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
+
+commit 5b5e0928f742cfa853b2411400a1b19fa379d758
+Author: Alexey Dobriyan <adobriyan@gmail.com>
+Date:   Mon Feb 27 14:30:02 2017 -0800
+
+    lib/vsprintf.c: remove %Z support
+    
+    Now that %z is standartised in C99 there is no reason to support %Z.
+    Unlike %L it doesn't even make format strings smaller.
+    
+    Use BUILD_BUG_ON in a couple ATM drivers.
+    
+    In case anyone didn't notice lib/vsprintf.o is about half of SLUB which
+    is in my opinion is quite an achievement.  Hopefully this patch inspires
+    someone else to trim vsprintf.c more.
+    
+    Link: http://lkml.kernel.org/r/20170103230126.GA30170@avx2
+    Signed-off-by: Alexey Dobriyan <adobriyan@gmail.com>
+    Cc: Andy Shevchenko <andy.shevchenko@gmail.com>
+    Cc: Rasmus Villemoes <linux@rasmusvillemoes.dk>
+    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
+    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
+
+commit d7f6724366c5ccb52b9b2e403b0a9383803bd47a
+Author: Jinbum Park <jinb.park7@gmail.com>
+Date:   Mon Feb 27 14:29:59 2017 -0800
+
+    scripts/spelling.txt: add some typo-words
+    
+    I wrote a simple script to find new typo not in spelling.txt.
+    (https://github.com/jinb-park/find-linux-kernel-typo)
+    
+    and get following result:
+    
+            [ rank ]
+            63 paramaters
+            18 alignement
+            9 strucuture
+            ....
+    
+    The number means how many files include the typo.
+    This patch adds these common typo.
+    
+    Link: http://lkml.kernel.org/r/20170112113452.GA7042@pjb1027-Latitude-E5410
+    Signed-off-by: Jinbum Park <jinb.park7@gmail.com>
+    Acked-by: Kees Cook <keescook@chromium.org>
+    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
+    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
+
+commit 4091fb95b5f8dea37568d1a94c8227244bade891
+Author: Masahiro Yamada <yamada.masahiro@socionext.com>
+Date:   Mon Feb 27 14:29:56 2017 -0800
+
+    scripts/spelling.txt: add "followings" pattern and fix typo instances
+    
+    Fix typos and add the following to the scripts/spelling.txt:
+    
+      followings||following
+    
+    While we are here, add a missing colon in the boilerplate in DT binding
+    documents.  The "you SoC" in allwinner,sunxi-pinctrl.txt was fixed as
+    well.
+    
+    I reworded "as the followings:" to "as follows:" for
+    drivers/usb/gadget/udc/renesas_usb3.c.
+    
+    Link: http://lkml.kernel.org/r/1481573103-11329-32-git-send-email-yamada.masahiro@socionext.com
+    Signed-off-by: Masahiro Yamada <yamada.masahiro@socionext.com>
+    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
+    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
+
+commit 608595ed9b33ff8dd77ba12b96023212846e39ff
+Author: Masahiro Yamada <yamada.masahiro@socionext.com>
+Date:   Mon Feb 27 14:29:53 2017 -0800
+
+    scripts/spelling.txt: add "therfore" pattern and fix typo instances
+    
+    Fix typos and add the following to the scripts/spelling.txt:
+    
+      therfore||therefore
+    
+    Besides, tidy up comment blocks for 80-col wrapping.
+    
+    Link: http://lkml.kernel.org/r/1481573103-11329-31-git-send-email-yamada.masahiro@socionext.com
+    Signed-off-by: Masahiro Yamada <yamada.masahiro@socionext.com>
+    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
+    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
+
+commit b8a14f3379a637f61deed4ce3e5180f1f34d40d1
+Author: Masahiro Yamada <yamada.masahiro@socionext.com>
+Date:   Mon Feb 27 14:29:50 2017 -0800
+
+    scripts/spelling.txt: add "overwriten" pattern and fix typo instances
+    
+    Fix typos and add the following to the scripts/spelling.txt:
+    
+      overwrien||overwritten
+    
+    Link: http://lkml.kernel.org/r/1481573103-11329-30-git-send-email-yamada.masahiro@socionext.com
+    Signed-off-by: Masahiro Yamada <yamada.masahiro@socionext.com>
+    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
+    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
+
+commit 9a284e5c9e04a3533f72eda8956162dfc77684a9
+Author: Masahiro Yamada <yamada.masahiro@socionext.com>
+Date:   Mon Feb 27 14:29:48 2017 -0800
+
+    scripts/spelling.txt: add "overwritting" pattern and fix typo instances
+    
+    Fix typos and add the following to the scripts/spelling.txt:
+    
+      overwritting||overwriting
+    
+    Link: http://lkml.kernel.org/r/1481573103-11329-29-git-send-email-yamada.masahiro@socionext.com
+    Signed-off-by: Masahiro Yamada <yamada.masahiro@socionext.com>
+    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
+    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
+
+commit 1cce200081d182e0ae6b40bcb1cfdecfdfc09fe4
+Author: Masahiro Yamada <yamada.masahiro@socionext.com>
+Date:   Mon Feb 27 14:29:45 2017 -0800
+
+    scripts/spelling.txt: add "deintialize(d)" pattern and fix typo instances
+    
+    Fix typos and add the following to the scripts/spelling.txt:
+    
+      deintializing||deinitializing
+      deintialize||deinitialize
+      deintialized||deinitialized
+    
+    Link: http://lkml.kernel.org/r/1481573103-11329-28-git-send-email-yamada.masahiro@socionext.com
+    Signed-off-by: Masahiro Yamada <yamada.masahiro@socionext.com>
+    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
+    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
+
+commit 66f00449086f76a6d859dfcbe7a2a151240b233c
+Author: Masahiro Yamada <yamada.masahiro@socionext.com>
+Date:   Mon Feb 27 14:29:42 2017 -0800
+
+    scripts/spelling.txt: add "disassocation" pattern and fix typo instances
+    
+    Fix typos and add the following to the scripts/spelling.txt:
+    
+      disassocation||disassociation
+    
+    Link: http://lkml.kernel.org/r/1481573103-11329-27-git-send-email-yamada.masahiro@socionext.com
+    Signed-off-by: Masahiro Yamada <yamada.masahiro@socionext.com>
+    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
+    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
+
+commit 0cf2a848efc657554cf0a9b3d8fa0039002026a9
+Author: Masahiro Yamada <yamada.masahiro@socionext.com>
+Date:   Mon Feb 27 14:29:39 2017 -0800
+
+    scripts/spelling.txt: add "omited" pattern and fix typo instances
+    
+    Fix typos and add the following to the scripts/spelling.txt:
+    
+      omited||omitted
+      omiting||omitting
+    
+    Link: http://lkml.kernel.org/r/1481573103-11329-26-git-send-email-yamada.masahiro@socionext.com
+    Signed-off-by: Masahiro Yamada <yamada.masahiro@socionext.com>
+    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
+    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
+
+commit 34dcaf40c1e0316038ffdad621fc7603373c89f1
+Author: Masahiro Yamada <yamada.masahiro@socionext.com>
+Date:   Mon Feb 27 14:29:36 2017 -0800
+
+    scripts/spelling.txt: add "explictely" pattern and fix typo instances
+    
+    Fix typos and add the following to the scripts/spelling.txt:
+    
+      explictely||explicitly
+    
+    Link: http://lkml.kernel.org/r/1481573103-11329-25-git-send-email-yamada.masahiro@socionext.com
+    Signed-off-by: Masahiro Yamada <yamada.masahiro@socionext.com>
+    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
+    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
+
+commit a6ab4eff19ff52d5f1891ef919f7125bbd22b6b3
+Author: Masahiro Yamada <yamada.masahiro@socionext.com>
+Date:   Mon Feb 27 14:29:34 2017 -0800
+
+    scripts/spelling.txt: add "applys" pattern and fix typo instances
+    
+    Fix typos and add the following to the scripts/spelling.txt:
+    
+      applys||applies
+    
+    The "applyes" in drivers/video/fbdev/aty/radeon_monitor.c is a different
+    pattern but it was fixed in this commit.  The "This functions" in the
+    same line was fixed as well.
+    
+    Link: http://lkml.kernel.org/r/1481573103-11329-24-git-send-email-yamada.masahiro@socionext.com
+    Signed-off-by: Masahiro Yamada <yamada.masahiro@socionext.com>
+    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
+    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
+
+commit 2c149601001ba25b5b4e5aa9dd481d677cae15ae
+Author: Masahiro Yamada <yamada.masahiro@socionext.com>
+Date:   Mon Feb 27 14:29:31 2017 -0800
+
+    scripts/spelling.txt: add "configuartion" pattern and fix typo instances
+    
+    Fix typos and add the following to the scripts/spelling.txt:
+    
+      configuartion||configuration
+    
+    While we are here, fix the "ouput" as well in the touched hunk in
+    drivers/media/dvb-frontends/drx39xyj/drx_driver.h.
+    
+    Link: http://lkml.kernel.org/r/1481573103-11329-23-git-send-email-yamada.masahiro@socionext.com
+    Signed-off-by: Masahiro Yamada <yamada.masahiro@socionext.com>
+    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
+    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
+
+commit 03671057c3b769c0adbf9212bf695481d3f59279
+Author: Masahiro Yamada <yamada.masahiro@socionext.com>
+Date:   Mon Feb 27 14:29:28 2017 -0800
+
+    scripts/spelling.txt: add "overrided" pattern and fix typo instances
+    
+    Fix typos and add the following to the scripts/spelling.txt:
+    
+      overrided||overridden
+    
+    Link: http://lkml.kernel.org/r/1481573103-11329-22-git-send-email-yamada.masahiro@socionext.com
+    Signed-off-by: Masahiro Yamada <yamada.masahiro@socionext.com>
+    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
+    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
+
+commit 3f8b6fb7f279c769c0973431be1cd7f15e8b2755
+Author: Masahiro Yamada <yamada.masahiro@socionext.com>
+Date:   Mon Feb 27 14:29:25 2017 -0800
+
+    scripts/spelling.txt: add "comsume(r)" pattern and fix typo instances
+    
+    Fix typos and add the following to the scripts/spelling.txt:
+    
+      comsume||consume
+      comsumer||consumer
+      comsuming||consuming
+    
+    I see some variable names with this pattern, but this commit is only
+    touching comment blocks to avoid unexpected impact.
+    
+    Link: http://lkml.kernel.org/r/1481573103-11329-19-git-send-email-yamada.masahiro@socionext.com
+    Signed-off-by: Masahiro Yamada <yamada.masahiro@socionext.com>
+    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
+    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
+
+commit d7f3153e228c7eee657e9286d6209b2d403ab73b
+Author: Masahiro Yamada <yamada.masahiro@socionext.com>
+Date:   Mon Feb 27 14:29:23 2017 -0800
+
+    scripts/spelling.txt: add "initialiazation" pattern and fix typo instances
+    
+    Fix typos and add the following to the scripts/spelling.txt:
+    
+      initialiazation||initialization
+    
+    While we are here, fix the "overriden" in the touched line in
+    drivers/net/ethernet/broadcom/bnx2x/bnx2x_link.c.
+    
+    Link: http://lkml.kernel.org/r/1481573103-11329-17-git-send-email-yamada.masahiro@socionext.com
+    Signed-off-by: Masahiro Yamada <yamada.masahiro@socionext.com>
+    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
+    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
+
+commit 183b8021fc0a5fadecdf9c0ccac1f48b5c326278
+Author: Masahiro Yamada <yamada.masahiro@socionext.com>
+Date:   Mon Feb 27 14:29:20 2017 -0800
+
+    scripts/spelling.txt: add "intialization" pattern and fix typo instances
+    
+    Fix typos and add the following to the scripts/spelling.txt:
+    
+      intialization||initialization
+    
+    The "inintialization" in drivers/acpi/spcr.c is a different pattern but
+    I fixed it as well in this commit.
+    
+    Link: http://lkml.kernel.org/r/1481573103-11329-16-git-send-email-yamada.masahiro@socionext.com
+    Signed-off-by: Masahiro Yamada <yamada.masahiro@socionext.com>
+    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
+    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
+
+commit 4d39f0ac8e5aeaa5e56c2d2a0f737ac8bb826bca
+Author: Masahiro Yamada <yamada.masahiro@socionext.com>
+Date:   Mon Feb 27 14:29:17 2017 -0800
+
+    scripts/spelling.txt: add "unneded" pattern and fix typo instances
+    
+    Fix typos and add the following to the scripts/spelling.txt:
+    
+      unneded||unneeded
+    
+    Link: http://lkml.kernel.org/r/1481573103-11329-15-git-send-email-yamada.masahiro@socionext.com
+    Signed-off-by: Masahiro Yamada <yamada.masahiro@socionext.com>
+    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
+    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
+
+commit 176180c2b4ae673394b4b37474cfd3e3fd9d0c5e
+Author: Masahiro Yamada <yamada.masahiro@socionext.com>
+Date:   Mon Feb 27 14:29:14 2017 -0800
+
+    scripts/spelling.txt: add "neded" pattern and fix typo instances
+    
+    Fix typos and add the following to the scripts/spelling.txt:
+    
+      neded||needed
+    
+    While we are here, fix the "overriden", "wont", and "etc" in the same
+    hunk in drivers/media/usb/tm6000/tm6000-input.c.
+    
+    Link: http://lkml.kernel.org/r/1481573103-11329-14-git-send-email-yamada.masahiro@socionext.com
+    Signed-off-by: Masahiro Yamada <yamada.masahiro@socionext.com>
+    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
+    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
+
+commit 57366a8d0bf24181fea3e9d5b772175059914a3c
+Author: Masahiro Yamada <yamada.masahiro@socionext.com>
+Date:   Mon Feb 27 14:29:12 2017 -0800
+
+    scripts/spelling.txt: add "againt" pattern and fix typo instances
+    
+    Fix typos and add the following to the scripts/spelling.txt:
+    
+      againt||against
+    
+    While we are here, fix the "capabilites" as well in the touched hunk in
+    drivers/gpu/drm/drm_probe_helper.c.
+    
+    Link: http://lkml.kernel.org/r/1481573103-11329-13-git-send-email-yamada.masahiro@socionext.com
+    Signed-off-by: Masahiro Yamada <yamada.masahiro@socionext.com>
+    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
+    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
+
+commit b43daedc0e786e17943680dde410b553a33cd174
+Author: Masahiro Yamada <yamada.masahiro@socionext.com>
+Date:   Mon Feb 27 14:29:09 2017 -0800
+
+    scripts/spelling.txt: add "embeded" pattern and fix typo instances
+    
+    Fix typos and add the following to the scripts/spelling.txt:
+    
+      embeded||embedded
+    
+    Link: http://lkml.kernel.org/r/1481573103-11329-12-git-send-email-yamada.masahiro@socionext.com
+    Signed-off-by: Masahiro Yamada <yamada.masahiro@socionext.com>
+    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
+    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
+
+commit b564d62e67560423965c43d60249a09d8e70a27a
+Author: Masahiro Yamada <yamada.masahiro@socionext.com>
+Date:   Mon Feb 27 14:29:06 2017 -0800
+
+    scripts/spelling.txt: add "varible" pattern and fix typo instances
+    
+    Fix typos and add the following to the scripts/spelling.txt:
+    
+      varible||variable
+    
+    While we are here, tidy up the comment blocks that fit in a single line
+    for drivers/net/ethernet/intel/i40e/i40e_virtchnl_pf.c and
+    net/sctp/transport.c.
+    
+    Link: http://lkml.kernel.org/r/1481573103-11329-11-git-send-email-yamada.masahiro@socionext.com
+    Signed-off-by: Masahiro Yamada <yamada.masahiro@socionext.com>
+    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
+    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
+
+commit 4e0385dd7469d933c4adf84a617f872ca547aa07
+Author: Masahiro Yamada <yamada.masahiro@socionext.com>
+Date:   Mon Feb 27 14:29:03 2017 -0800
+
+    scripts/spelling.txt: add "efective" pattern and fix typo instances
+    
+    Fix typos and add the following to the scripts/spelling.txt:
+    
+      efective||effective
+    
+    While we are here, fix the "addres" as well in the touched line in
+    arch/openrisc/kernel/entry.S.
+    
+    Link: http://lkml.kernel.org/r/1481573103-11329-10-git-send-email-yamada.masahiro@socionext.com
+    Signed-off-by: Masahiro Yamada <yamada.masahiro@socionext.com>
+    Acked-by: Geert Uytterhoeven <geert@linux-m68k.org>
+    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
+    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
+
+commit 89d790ab31d033d67635f6362d57ea64e47708fa
+Author: Masahiro Yamada <yamada.masahiro@socionext.com>
+Date:   Mon Feb 27 14:29:01 2017 -0800
+
+    scripts/spelling.txt: add "algined" pattern and fix typo instances
+    
+    Fix typos and add the following to the scripts/spelling.txt:
+    
+      algined||aligned
+    
+    While we are here, fix the "appplication" in the touched line in
+    drivers/block/loop.c.  Also, fix the "may not naturally ..." to
+    "may not be naturally ..." in the touched line in mm/page_alloc.
+    
+    Link: http://lkml.kernel.org/r/1481573103-11329-9-git-send-email-yamada.masahiro@socionext.com
+    Signed-off-by: Masahiro Yamada <yamada.masahiro@socionext.com>
+    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
+    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
+
+commit 550116d21a656e8b5670073e586315e5a6d12f01
+Author: Masahiro Yamada <yamada.masahiro@socionext.com>
+Date:   Mon Feb 27 14:28:58 2017 -0800
+
+    scripts/spelling.txt: add "aligment" pattern and fix typo instances
+    
+    Fix typos and add the following to the scripts/spelling.txt:
+    
+      aligment||alignment
+    
+    I did not touch the "N_BYTE_ALIGMENT" macro in
+    drivers/net/wireless/realtek/rtlwifi/wifi.h to avoid unpredictable
+    impact.
+    
     I fixed "_aligment_handler" in arch/openrisc/kernel/entry.S because
     it is surrounded by #if 0 ... #endif.  It is surely safe and I
     confirmed "_alignment_handler" is correct.
@@ -2405583,694 +2406217,3 @@ commit 09fa35ea2cb477992fc342daebe6fcbb8b829415
 Author: Hans de Goede <hansg@kernel.org>
 Date:   Mon Jun 1 16:55:55 2015 +0200
 
-    ARM: dts: sun6i: Enable USB DRC on the Mele A1000G quad
-    
-    The Mele A1000G-quad has an usb to sata bridge connected to its otg
-    controller, this commit enables support for this. Since the otg is
-    hardwired to the sata bridge it gets enabled in host only mode.
-    
-    Signed-off-by: Hans de Goede <hdegoede@redhat.com>
-    Signed-off-by: Maxime Ripard <maxime.ripard@free-electrons.com>
-
-commit 2354570da880df63da11176b5febf15648377a57
-Author: Hans de Goede <hansg@kernel.org>
-Date:   Mon Feb 16 21:55:47 2015 +0100
-
-    ARM: dts: sun5i: Enable USB DRC on UTOO P66
-    
-    Enable the OTG controller on the UTOO P66 tablet.
-    
-    Signed-off-by: Hans de Goede <hdegoede@redhat.com>
-    Signed-off-by: Maxime Ripard <maxime.ripard@free-electrons.com>
-
-commit c68d23ce258ce5ffaa5ef7bba79ced4e6e1b5421
-Author: Hans de Goede <hansg@kernel.org>
-Date:   Fri Jun 5 13:35:28 2015 +0200
-
-    ARM: dts: sun4i: Enable USB DRC on the Cubieboard
-    
-    Enable the otg/drc usb controller on the Cubieboard. Note that the
-    5V of the otg is directly connected to the general 5V, so we only use
-    the id pin.
-    
-    Signed-off-by: Hans de Goede <hdegoede@redhat.com>
-    Signed-off-by: Maxime Ripard <maxime.ripard@free-electrons.com>
-
-commit a40d6f243eda177614df1f42cd9ad837c645e7d8
-Author: Hans de Goede <hansg@kernel.org>
-Date:   Thu Mar 5 17:08:13 2015 +0100
-
-    ARM: dts: sun4i: Enable USB DRC on Chuwi V7 CW0825
-    
-    Enable the otg/drc usb controller on the Chuwi V7 CW0825 tablet.
-    
-    Signed-off-by: Hans de Goede <hdegoede@redhat.com>
-    Signed-off-by: Maxime Ripard <maxime.ripard@free-electrons.com>
-
-commit e385c09c0a64d2f440186be906e92cfb1cabfb7b
-Author: Chen-Yu Tsai <wens@kernel.org>
-Date:   Tue Jun 2 20:29:11 2015 +0800
-
-    ARM: dts: sun8i: Add support for USB controllers on A23/A33
-    
-    A23/A33 has one pair of EHCI/OHCI USB controllers. There are 2 USB PHYs,
-    one for the USB OTG controller, one for the EHCI/OHCI pair. The latter
-    may also support HSIC, though none of the available boards utilize this,
-    so this is not supported yet.
-    
-    Signed-off-by: Chen-Yu Tsai <wens@csie.org>
-    Signed-off-by: Hans de Goede <hdegoede@redhat.com>
-    Signed-off-by: Maxime Ripard <maxime.ripard@free-electrons.com>
-
-commit 4f8449b1baed5c4f6c577f1f5ef6918886583fc5
-Author: Hans de Goede <hansg@kernel.org>
-Date:   Tue Jun 2 15:37:32 2015 +0200
-
-    ARM: dts: sun8i: Add A33 usb-phy and otg nodes
-    
-    Note these are added to the sun8i-a33.dtsi file rather then to the shared
-    sun8i-a23-a33.dtsi file as both the phy and the otg controller on the a33
-    are slightly different.
-    
-    Signed-off-by: Hans de Goede <hdegoede@redhat.com>
-    Signed-off-by: Maxime Ripard <maxime.ripard@free-electrons.com>
-
-commit 5c4f81c1b436ade8dfcec82a47a15310c9456415
-Author: Hans de Goede <hansg@kernel.org>
-Date:   Mon Jun 1 19:27:34 2015 +0200
-
-    ARM: dts: sun8i: Add A23 usb-phy and otg nodes
-    
-    Note these are added to the sun8i-a23.dtsi file rather then to the shared
-    sun8i-a23-a33.dtsi file as both the phy and the otg controller on the a33
-    are slightly different.
-    
-    Signed-off-by: Hans de Goede <hdegoede@redhat.com>
-    Signed-off-by: Maxime Ripard <maxime.ripard@free-electrons.com>
-
-commit cbb3ff1d9ce35731ea51c9118e94c7ab14025437
-Author: Roman Byshko <rbyshko@gmail.com>
-Date:   Wed Oct 22 00:14:03 2014 +0200
-
-    ARM: dts: sun7i: Add USB Dual Role Controller
-    
-    Add a node for the otg/drc usb controller to sun7i-a20.dtsi
-    
-    Signed-off-by: Hans de Goede <hdegoede@redhat.com>
-    Signed-off-by: Maxime Ripard <maxime.ripard@free-electrons.com>
-
-commit d208eaf23217548e08fe31a797cdb654e0ccc94b
-Author: Hans de Goede <hansg@kernel.org>
-Date:   Mon Jun 1 13:29:49 2015 +0200
-
-    ARM: dts: sun6i: Add USB Dual Role Controller
-    
-    Add a node for the otg/drc usb controller to sun6i-a31.dtsi.
-    
-    Signed-off-by: Hans de Goede <hdegoede@redhat.com>
-    Signed-off-by: Maxime Ripard <maxime.ripard@free-electrons.com>
-
-commit 482f178cc1e4de0768372cbf7fba206fec2179ac
-Author: Hans de Goede <hansg@kernel.org>
-Date:   Mon Feb 16 19:35:36 2015 +0100
-
-    ARM: dts: sun5i: Add USB Dual Role Controller
-    
-    Add a node for the otg/drc usb controller to sun5i-a1*.dtsi.
-    
-    Signed-off-by: Hans de Goede <hdegoede@redhat.com>
-    Signed-off-by: Maxime Ripard <maxime.ripard@free-electrons.com>
-
-commit ce65037fb2a3c4f98f304833bb0ef7037ca494b2
-Author: Hans de Goede <hansg@kernel.org>
-Date:   Tue Feb 3 19:17:35 2015 +0100
-
-    ARM: dts: sun4i: Add USB Dual Role Controller
-    
-    Add a node for the otg/drc usb controller to sun4i-a10.dtsi.
-    
-    Signed-off-by: Hans de Goede <hdegoede@redhat.com>
-    Signed-off-by: Maxime Ripard <maxime.ripard@free-electrons.com>
-
-commit 8783b9c50400c6279d7c3b716637b98e83d3c933
-Author: Nibble Max <nibble.max@gmail.com>
-Date:   Mon Jun 29 11:09:42 2015 -0300
-
-    [media] SMI PCIe IR driver for DVBSky cards
-    
-    Ported from the manufacturer's source tree, available from
-    http://dvbsky.net/download/linux/media_build-bst-150211.tar.gz
-    
-    This is the second patch after a public review.
-    
-    [mchehab@osg.samsung.com: fix inconsistent identing warning]
-    Signed-off-by: Dirk Nehring <dnehring@gmx.net>
-    Reviewd-by: Nibble Max <nibble.max@gmail.com>
-    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
-
-commit f459aec2bc81a46b674901424295f8ffe5e29ad0
-Author: David Härdeman <david@hardeman.nu>
-Date:   Tue May 19 19:03:27 2015 -0300
-
-    [media] lmedm04: NEC scancode cleanup
-    
-    This changes the keymap back to the state before commit 616a4b83
-    and changes the driver to use full NEC32 scancodes following the
-    instructions provided by Malcolm Priestley <tvboxspy@gmail.com>.
-    
-    Signed-off-by: David Härdeman <david@hardeman.nu>
-    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
-
-commit 275ddb40bcf686d210d86c6718e42425a6a0bc76
-Author: David Härdeman <david@hardeman.nu>
-Date:   Tue May 19 19:03:22 2015 -0300
-
-    [media] rc-core: remove the LIRC "protocol"
-    
-    The LIRC protocol was always a bad fit and if we're ever going to expose
-    protocol numbers in a user-space API, it'd be better to get rid of the
-    LIRC "protocol" first.
-    
-    The sysfs API is kept backwards compatible by always listing the lirc
-    protocol as present and enabled.
-    
-    Signed-off-by: David Härdeman <david@hardeman.nu>
-    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
-
-commit fcb13097867757d360d5226d36ed3ffe849dc3ae
-Author: David Härdeman <david@hardeman.nu>
-Date:   Tue May 19 19:03:17 2015 -0300
-
-    [media] rc-core: use an IDA rather than a bitmap
-    
-    This patch changes rc-core to use the kernel facilities that are already
-    available for handling unique numbers instead of rolling its own bitmap
-    stuff.
-    
-    Signed-off-by: David Härdeman <david@hardeman.nu>
-    Tested-by: Stefan Lippers-Hollmann <s.l-h@gmx.de>
-    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
-
-commit a66b0c41ad277ae62a3ae6ac430a71882f899557
-Author: David Härdeman <david@hardeman.nu>
-Date:   Tue May 19 19:03:12 2015 -0300
-
-    [media] rc-core: fix remove uevent generation
-    
-    The input_dev is already gone when the rc device is being unregistered
-    so checking for its presence only means that no remove uevent will be
-    generated.
-    
-    Cc: stable@kernel.org
-    Signed-off-by: David Härdeman <david@hardeman.nu>
-    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
-
-commit 2a1e91a1595f4dec14ab16d63c6348d8fa159911
-Author: Mauro Carvalho Chehab <mchehab@kernel.org>
-Date:   Fri Jul 3 09:12:54 2015 -0300
-
-    [media] sh_vou: declare static functions as such
-    
-    drivers/media/platform/sh_vou.c:799:5: warning: no previous prototype for 'sh_vou_g_output' [-Wmissing-prototypes]
-     int sh_vou_g_output(struct file *file, void *fh, unsigned int *i)
-         ^
-    drivers/media/platform/sh_vou.c:805:5: warning: no previous prototype for 'sh_vou_s_output' [-Wmissing-prototypes]
-     int sh_vou_s_output(struct file *file, void *fh, unsigned int i)
-         ^
-    
-    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
-
-commit bf9c82278c348eb6b72496de6a3e5269aadb6b34
-Author: Ian Molton <ian.molton@codethink.co.uk>
-Date:   Wed Jun 3 10:59:53 2015 -0300
-
-    [media] media: adv7604: ability to read default input port from DT
-    
-    Adds support to the adv7604 driver for specifying the default input
-    port in the Device tree. If no value is provided, the driver will be
-    unable to select an input without help from userspace.
-    
-    Tested-by: William Towle <william.towle@codethink.co.uk>
-    Signed-off-by: Ian Molton <ian.molton@codethink.co.uk>
-    Signed-off-by: Hans Verkuil <hans.verkuil@cisco.com>
-    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
-
-commit 6a219f15a86812a226d197aa93b2806e9cecda7c
-Author: Ian Molton <ian.molton@codethink.co.uk>
-Date:   Wed Jun 3 10:59:52 2015 -0300
-
-    [media] media: adv7604: document support for ADV7612 dual HDMI input decoder
-    
-    This documentation accompanies the patch adding support for the ADV7612
-    dual HDMI decoder / repeater chip.
-    
-    Signed-off-by: Ian Molton <ian.molton@codethink.co.uk>
-    Reviewed-by: William Towle <william.towle@codethink.co.uk>
-    Signed-off-by: Hans Verkuil <hans.verkuil@cisco.com>
-    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
-
-commit 8331d30bf0ccf179c3d03d968c9ae1c8f06eafc4
-Author: William Towle <william.towle@codethink.co.uk>
-Date:   Wed Jun 3 10:59:51 2015 -0300
-
-    [media] media: adv7604: chip info and formats for ADV7612
-    
-    Add support for the ADV7612 chip as implemented on Renesas' Lager
-    board to adv7604.c, including lists for formats/colourspace/timing
-    selection and an IRQ handler.
-    
-    Signed-off-by: William Towle <william.towle@codethink.co.uk>
-    Signed-off-by: Hans Verkuil <hans.verkuil@cisco.com>
-    [hans.verkuil@cisco.com: fix merge conflicts due to regmap patch]
-    
-    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
-
-commit f862f57dae5f0555552256b67f5bfd523f97a736
-Author: Pablo Anton <pablo.anton@veo-labs.com>
-Date:   Fri Jun 19 10:23:06 2015 -0300
-
-    [media] media: i2c: ADV7604: Migrate to regmap
-    
-    This is a preliminary patch in order to add support for ALSA.
-    It replaces all current i2c access with regmap.
-    
-    Signed-off-by: Pablo Anton <pablo.anton@veo-labs.com>
-    Signed-off-by: Jean-Michel Hautbois <jean-michel.hautbois@veo-labs.com>
-    Signed-off-by: Hans Verkuil <hans.verkuil@cisco.com>
-    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
-
-commit 250121d348645675f5ade7e7ebe3fc6b46a9a2c0
-Author: Ben Dooks <ben.dooks@codethink.co.uk>
-Date:   Wed Jun 3 10:59:50 2015 -0300
-
-    [media] media: adv7180: add of match table
-    
-    Add a proper of match id for use when the device is being bound via
-    device tree, to avoid having to use the i2c old-style binding of the
-    device.
-    
-    Signed-off-by: Ben Dooks <ben.dooks@codethink.co.uk>
-    Signed-off-by: William.Towle <william.towle@codethink.co.uk>
-    Reviewed-by: Rob Taylor <rob.taylor@codethink.co.uk>
-    Signed-off-by: Hans Verkuil <hans.verkuil@cisco.com>
-    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
-
-commit c046707ff99912878ba63db5f2f2e2916ca961ce
-Author: Hans Verkuil <hverkuil@kernel.org>
-Date:   Mon Jun 15 08:33:41 2015 -0300
-
-    [media] DocBook/media: fix bad spacing in VIDIOC_EXPBUF
-    
-    The VIDIOC_EXPBUF documentation had spurious spaces that made it irritating
-    to read. Fix this.
-    
-    Signed-off-by: Hans Verkuil <hans.verkuil@cisco.com>
-    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
-
-commit 4c34cc5e0f99ced4c7a11d49007bf7a90e2fae7a
-Author: Ricardo Ribalda <ribalda@kernel.org>
-Date:   Fri Jun 12 13:31:11 2015 -0300
-
-    [media] media/i2c/sr030pc30: Remove compat control ops
-    
-    They are no longer used in old non-control-framework
-    bridge drivers.
-    
-    Reported-by: Hans Verkuil <hans.verkuil@cisco.com>
-    Signed-off-by: Ricardo Ribalda Delgado <ricardo.ribalda@gmail.com>
-    Acked-by: Sylwester Nawrocki <s.nawrocki@samsung.com>
-    Signed-off-by: Hans Verkuil <hans.verkuil@cisco.com>
-    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
-
-commit 0b3474f0f61b21fc7f4d2a203cbcc2599a4d3aef
-Author: Hans Verkuil <hverkuil@kernel.org>
-Date:   Mon Jun 8 03:20:15 2015 -0300
-
-    [media] sh-vou: add support for log_status
-    
-    Dump the VOU registers in log_status.
-    
-    Signed-off-by: Hans Verkuil <hans.verkuil@cisco.com>
-    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
-
-commit 57af3ad59d953f300a1fcb143e72d024aff73550
-Author: Hans Verkuil <hverkuil@kernel.org>
-Date:   Sun Jun 7 05:58:05 2015 -0300
-
-    [media] sh-vou: convert to vb2
-    
-    This converts this driver to videobuf2. As usual it is a big and hard to review
-    patch, but this is always a big-bang change.
-    
-    It has been tested with my Renesas board.
-    
-    Signed-off-by: Hans Verkuil <hans.verkuil@cisco.com>
-    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
-
-commit 5c3edcb225d6690000c2563c573984042747b28d
-Author: Hans Verkuil <hverkuil@kernel.org>
-Date:   Sun Jun 7 05:58:04 2015 -0300
-
-    [media] sh-vou: fix bytesperline
-    
-    The bytesperline values were wrong for planar formats where bytesperline is
-    the line length for the first plane.
-    
-    Signed-off-by: Hans Verkuil <hans.verkuil@cisco.com>
-    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
-
-commit 66853ec4e1d096efe406383adc219285e5516af4
-Author: Hans Verkuil <hverkuil@kernel.org>
-Date:   Sun Jun 7 05:58:03 2015 -0300
-
-    [media] sh-vou: let sh_vou_s_fmt_vid_out call sh_vou_try_fmt_vid_out
-    
-    This ensures that both do the same checks, and simplifies s_fmt_vid_out
-    a bit.
-    
-    Signed-off-by: Hans Verkuil <hans.verkuil@cisco.com>
-    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
-
-commit 61fbacc115731d2b0435f959f94ff7eb8c3c1059
-Author: Hans Verkuil <hverkuil@kernel.org>
-Date:   Sun Jun 7 05:58:01 2015 -0300
-
-    [media] sh-vou: replace g/s_crop/cropcap by g/s_selection
-    
-    Implement g/s_selection. The v4l2 core will emulate g/s_crop and
-    cropcap on top of g/s_selection.
-    
-    Signed-off-by: Hans Verkuil <hans.verkuil@cisco.com>
-    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
-
-commit 22df2e7a390f6cb31c6a5b0d8051d0ec83769ed1
-Author: Hans Verkuil <hverkuil@kernel.org>
-Date:   Sun Jun 7 05:58:00 2015 -0300
-
-    [media] sh-vou: fix incorrect initial pixelformat
-    
-    It was set to a format that wasn't supported.
-    
-    Signed-off-by: Hans Verkuil <hans.verkuil@cisco.com>
-    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
-
-commit 4de00d0efe0a7af8e2ef591effa2a559b7cc38a3
-Author: Hans Verkuil <hverkuil@kernel.org>
-Date:   Sun Jun 7 05:57:59 2015 -0300
-
-    [media] sh-vou: support compulsory G/S/ENUM_OUTPUT ioctls
-    
-    Video output drivers must support these ioctls. Otherwise applications
-    cannot deduce that these outputs exist and what capabilities they have.
-    
-    Signed-off-by: Hans Verkuil <hans.verkuil@cisco.com>
-    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
-
-commit c5f98085bf3f1d645aaf76eac7c9ca0e2ab684c6
-Author: Hans Verkuil <hverkuil@kernel.org>
-Date:   Sun Jun 7 05:57:58 2015 -0300
-
-    [media] sh-vou: use v4l2_fh
-    
-    This allows us to drop the use_count and you get free G/S_PRIORITY support.
-    
-    Signed-off-by: Hans Verkuil <hans.verkuil@cisco.com>
-    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
-
-commit d8046ee09f843cb314a660f589a334bce84a7efa
-Author: Hans Verkuil <hverkuil@kernel.org>
-Date:   Sun Jun 7 05:57:57 2015 -0300
-
-    [media] sh-vou: fix querycap support
-    
-    Fix v4l2-compliance errors due to empty driver and bus_info fields.
-    
-    Signed-off-by: Hans Verkuil <hans.verkuil@cisco.com>
-    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
-
-commit 4690271ce14cd4cf4796e0b6631978d151abe8e4
-Author: Hans Verkuil <hverkuil@kernel.org>
-Date:   Sun Jun 7 05:57:56 2015 -0300
-
-    [media] sh-vou: use resource managed calls
-    
-    Simplify the sh-vou clean up by using devm_* were possible.
-    
-    Signed-off-by: Hans Verkuil <hans.verkuil@cisco.com>
-    Cc: Magnus Damm <damm@opensource.se>
-    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
-
-commit 41bdc3cf81c4d0f0dfe09f06ff203dd59d422f37
-Author: Mauro Carvalho Chehab <mchehab@kernel.org>
-Date:   Fri Jul 3 08:35:51 2015 -0300
-
-    [media] vsp1: declar vsp1_pipeline_stopped() as static
-    
-    drivers/media/platform/vsp1/vsp1_video.c:517:6: warning: no previous prototype for 'vsp1_pipeline_stopped' [-Wmissing-prototypes]
-     bool vsp1_pipeline_stopped(struct vsp1_pipeline *pipe)
-          ^
-    
-    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
-
-commit e36f1b19e80dfd89d56a5af8f4b20d2fc170c3fe
-Author: Hans Verkuil <hverkuil@kernel.org>
-Date:   Sun Jun 7 05:57:55 2015 -0300
-
-    [media] clock-sh7724.c: fix sh-vou clock identifier
-    
-    Bitrot has set in for this driver and the sh-vou clock was never enabled,
-    since the clock name in clock-sh7724.c was wrong. It should be sh-vou, not
-    sh-vou.0.
-    
-    Signed-off-by: Hans Verkuil <hans.verkuil@cisco.com>
-    Thanks-to: Geert Uytterhoeven <geert@linux-m68k.org>
-    Cc: Magnus Damm <damm@opensource.se>
-    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
-
-commit 85a0638b7855dfb00dc9b66bc2fdd4276d7dc87c
-Author: Damian Hobson-Garcia <dhobsong@igel.co.jp>
-Date:   Thu May 28 09:59:39 2015 -0300
-
-    [media] v4l: vsp1: Align crop rectangle to even boundary for YUV formats
-    
-    Make sure that there are valid values in the crop rectangle to ensure
-    that the color plane doesn't get shifted when cropping.
-    Since there is no distinction between 12bit and 16bit YUV formats in
-    at the subdev level, use the more restrictive 12bit limits for all YUV
-    formats.
-    
-    Signed-off-by: Damian Hobson-Garcia <dhobsong@igel.co.jp>
-    Signed-off-by: Yoshihiro Kaneko <ykaneko0929@gmail.com>
-    Signed-off-by: Laurent Pinchart <laurent.pinchart+renesas@ideasonboard.com>
-    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
-
-commit 1c991fee30c72ff49bb96558d5f1c14a60230677
-Author: Laurent Pinchart <laurent.pinchart+renesas@ideasonboard.com>
-Date:   Wed Apr 29 16:54:39 2015 -0300
-
-    [media] v4l: vsp1: Fix race condition when stopping pipeline
-    
-    When stopping the pipeline the driver waits for the pipeline state to be
-    set to VSP1_PIPELINE_STOPPED but fails to lock the pipe irqlock to read
-    the state variable protected by the lock. Fix it.
-    
-    Signed-off-by: Laurent Pinchart <laurent.pinchart+renesas@ideasonboard.com>
-    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
-
-commit 139c92866e34bfa4897e644b36147fc86cc7a7a1
-Author: Sei Fumizono <sei.fumizono.jw@hitachi-solutions.com>
-Date:   Sun Mar 15 11:33:07 2015 -0300
-
-    [media] v4l: vsp1: Fix Suspend-to-RAM
-    
-    Fix Suspend-to-RAM so that VSP1 driver continues to work after resuming.
-    
-    In detail,
-      - Fix the judgment of ref count in resuming.
-      - Add stopping VSP1 during suspend.
-    
-    [Refactor the suspend and resume code to lower suspend delay]
-    
-    Signed-off-by: Sei Fumizono <sei.fumizono.jw@hitachi-solutions.com>
-    Signed-off-by: Yoshifumi Hosoya <yoshifumi.hosoya.wj@renesas.com>
-    Signed-off-by: Yoshihiro Kaneko <ykaneko0929@gmail.com>
-    Signed-off-by: Laurent Pinchart <laurent.pinchart+renesas@ideasonboard.com>
-    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
-
-commit 45008ee9295b3ae96d7413ab91871907a671ca82
-Author: Nobuhiro Iwamatsu <nobuhiro.iwamatsu.yj@renesas.com>
-Date:   Wed Jan 28 22:53:55 2015 -0200
-
-    [media] v4l: vsp1: Fix VI6_DPR_ROUTE_FXA_MASK macro
-    
-    FXA bit of VI6_DPR_mod_ROUTE register starts from 16bit. But VI6_DPR_ROUTE_FXA_MASK
-    is set to become start from 8bit. This fixes shift size for VI6_DPR_ROUTE_FXA_MASK.
-    
-    Signed-off-by: Nobuhiro Iwamatsu <nobuhiro.iwamatsu.yj@renesas.com>
-    Signed-off-by: Laurent Pinchart <laurent.pinchart+renesas@ideasonboard.com>
-    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
-
-commit 1aa7890324b497f96f07c20673fae58f26fabfe7
-Author: Nobuhiro Iwamatsu <nobuhiro.iwamatsu.yj@renesas.com>
-Date:   Wed Jan 28 22:53:54 2015 -0200
-
-    [media] v4l: vsp1: Fix VI6_DPR_ROUTE_FP_MASK macro
-    
-    FP bit of VI6_DPR_mod_ROUTE register is 6bit. But VI6_DPR_ROUTE_FP_MASK is set
-    to 0xFF, this will mask until the reserve bit.
-    This fixes size for VI6_DPR_ROUTE_FP_MASK.
-    
-    Signed-off-by: Nobuhiro Iwamatsu <nobuhiro.iwamatsu.yj@renesas.com>
-    Signed-off-by: Laurent Pinchart <laurent.pinchart+renesas@ideasonboard.com>
-    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
-
-commit 03b36e4dcf422a10da8b67bce2ed00b34ec58aac
-Author: Nobuhiro Iwamatsu <nobuhiro.iwamatsu.yj@renesas.com>
-Date:   Wed Jan 28 22:53:53 2015 -0200
-
-    [media] v4l: vsp1: Fix VI6_WPF_SZCLIP_SIZE_MASK macro
-    
-    Clipping size bit of VI6_WPFn _HSZCLIP and VI6_WPFn _VSZCLIP register are from
-    0 bit to 11 bit. But VI6_WPF_SZCLIP_SIZE_MASK is set to 0x1FFF, this will mask
-    until the reserve bits. This fixes size for VI6_WPF_SZCLIP_SIZE_MASK.
-    
-    Signed-off-by: Nobuhiro Iwamatsu <nobuhiro.iwamatsu.yj@renesas.com>
-    Signed-off-by: Laurent Pinchart <laurent.pinchart+renesas@ideasonboard.com>
-    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
-
-commit 63f2f417526fc54191f2b813f72dc1d5322bede8
-Author: Nicholas Mc Guire <hofrat@osadl.org>
-Date:   Sun Jun 7 11:34:40 2015 -0300
-
-    [media] gscpa_m5602: use msecs_to_jiffies for conversions
-    
-    API compliance scanning with coccinelle flagged:
-    ./drivers/media/usb/gspca/m5602/m5602_s5k83a.c:180:9-25:
-             WARNING: timeout (100) seems HZ dependent
-    
-    Numeric constants passed to schedule_timeout() make the effective
-    timeout HZ dependent which makes little sense in a polling loop for
-    the cameras rotation state.
-    Fixed up by converting the constant to jiffies with msecs_to_jiffies()
-    
-    Signed-off-by: Nicholas Mc Guire <hofrat@osadl.org>
-    Signed-off-by: Hans de Goede <hdegoede@redhat.com>
-    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
-
-commit 0a2a89c4acbf2ede9cdcc51d7113091978079b7b
-Author: Dan Carpenter <error27@gmail.com>
-Date:   Thu Jun 4 05:52:26 2015 -0300
-
-    [media] gspca: sn9c2028: remove an unneeded condition
-    
-    We already know status is negative because of the earlier check so there
-    is no need to check again.
-    
-    Signed-off-by: Dan Carpenter <dan.carpenter@oracle.com>
-    Signed-off-by: Hans de Goede <hdegoede@redhat.com>
-    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
-
-commit 387a69243890a51be023aef12d0fdcae343f43f2
-Author: Ricardo Ribalda <ribalda@kernel.org>
-Date:   Fri Jun 12 13:31:18 2015 -0300
-
-    [media] media/radio/saa7706h: Remove compat control ops
-    
-    They are no longer used in old non-control-framework
-    bridge drivers.
-    
-    Reported-by: Hans Verkuil <hans.verkuil@cisco.com>
-    Signed-off-by: Ricardo Ribalda Delgado <ricardo.ribalda@gmail.com>
-    Signed-off-by: Hans Verkuil <hans.verkuil@cisco.com>
-    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
-
-commit 59617e74e20dac9523e34f5461162b19347dacf8
-Author: Ricardo Ribalda <ribalda@kernel.org>
-Date:   Fri Jun 12 13:31:17 2015 -0300
-
-    [media] pci/ivtv/ivtv-gpio: Remove compat control ops
-    
-    They are no longer used in old non-control-framework
-    bridge drivers.
-    
-    Reported-by: Hans Verkuil <hans.verkuil@cisco.com>
-    Signed-off-by: Ricardo Ribalda Delgado <ricardo.ribalda@gmail.com>
-    Signed-off-by: Hans Verkuil <hans.verkuil@cisco.com>
-    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
-
-commit c2527967c5795815d3422f147af767293b3806eb
-Author: Ricardo Ribalda <ribalda@kernel.org>
-Date:   Fri Jun 12 13:31:16 2015 -0300
-
-    [media] i2c/wm8739: Remove compat control ops
-    
-    They are no longer used in old non-control-framework
-    bridge drivers.
-    
-    Reported-by: Hans Verkuil <hans.verkuil@cisco.com>
-    Signed-off-by: Ricardo Ribalda Delgado <ricardo.ribalda@gmail.com>
-    Signed-off-by: Hans Verkuil <hans.verkuil@cisco.com>
-    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
-
-commit f5f24bc3267b3651e8bb026a5669dfe6855ffe63
-Author: Ricardo Ribalda <ribalda@kernel.org>
-Date:   Fri Jun 12 13:31:15 2015 -0300
-
-    [media] media/i2c/tvp7002: Remove compat control ops
-    
-    They are no longer used in old non-control-framework
-    bridge drivers.
-    
-    Reported-by: Hans Verkuil <hans.verkuil@cisco.com>
-    Signed-off-by: Ricardo Ribalda Delgado <ricardo.ribalda@gmail.com>
-    Signed-off-by: Hans Verkuil <hans.verkuil@cisco.com>
-    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
-
-commit e5b40d2e11c3e2ed60ecb70313765d48c7786448
-Author: Ricardo Ribalda <ribalda@kernel.org>
-Date:   Fri Jun 12 13:31:14 2015 -0300
-
-    [media] media/i2c/tvp514x: Remove compat control ops
-    
-    They are no longer used in old non-control-framework
-    bridge drivers.
-    
-    Reported-by: Hans Verkuil <hans.verkuil@cisco.com>
-    Signed-off-by: Ricardo Ribalda Delgado <ricardo.ribalda@gmail.com>
-    Signed-off-by: Hans Verkuil <hans.verkuil@cisco.com>
-    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
-
-commit 8b198c6b8b65ef39c3652972c36a43e04b4482dd
-Author: Ricardo Ribalda <ribalda@kernel.org>
-Date:   Fri Jun 12 13:31:13 2015 -0300
-
-    [media] media/i2c/tlv320aic23: Remove compat control ops
-    
-    They are no longer used in old non-control-framework
-    bridge drivers.
-    
-    Reported-by: Hans Verkuil <hans.verkuil@cisco.com>
-    Signed-off-by: Ricardo Ribalda Delgado <ricardo.ribalda@gmail.com>
-    Signed-off-by: Hans Verkuil <hans.verkuil@cisco.com>
-    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
-
-commit fc1a33fed0274efefbfc5f463a69efbaee4d989f
-Author: Ricardo Ribalda <ribalda@kernel.org>
-Date:   Fri Jun 12 13:31:12 2015 -0300
-
-    [media] media/i2c/tda7432: Remove compat control ops
-    
-    They are no longer used in old non-control-framework
-    bridge drivers.
-    
-    Reported-by: Hans Verkuil <hans.verkuil@cisco.com>
-    Signed-off-by: Ricardo Ribalda Delgado <ricardo.ribalda@gmail.com>
-    Signed-off-by: Hans Verkuil <hans.verkuil@cisco.com>
-    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
-
-commit 3cfa008e3cafa90684f84abbfb995cec437a61ea
-Author: Ricardo Ribalda <ribalda@kernel.org>
-Date:   Fri Jun 12 13:31:10 2015 -0300
-
-    [media] media/i2c/saa717x: Remove compat control ops
-    

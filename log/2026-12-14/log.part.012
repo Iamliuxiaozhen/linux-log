@@ -1,3 +1,655 @@
+    77 pages was the most it allocated but it took 5 attempts from userspace
+    to get it. With the 3 patches in this series applied,
+    
+    Allocating hugepages test
+    -------------------------
+    Disabling OOM Killer for current test process
+    Starting page count: 0
+    Attempt 1: 75 pages Progress made with 75 pages
+    Attempt 2: 76 pages Progress made with 1 pages
+    Attempt 3: 79 pages Progress made with 3 pages
+    
+    And 79 pages was the most it got. Your patches were able to allocate the
+    bulk of possible pages on the first attempt.
+    
+    Signed-off-by: Nishanth Aravamudan <nacc@us.ibm.com>
+    Cc: Andy Whitcroft <apw@shadowen.org>
+    Tested-by: Mel Gorman <mel@csn.ul.ie>
+    Cc: Dave Hansen <haveblue@us.ibm.com>
+    Cc: Christoph Lameter <clameter@sgi.com>
+    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
+    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
+
+commit a41f24ea9fd6169b147c53c2392e2887cc1d9247
+Author: Nishanth Aravamudan <nacc@us.ibm.com>
+Date:   Tue Apr 29 00:58:25 2008 -0700
+
+    page allocator: smarter retry of costly-order allocations
+    
+    Because of page order checks in __alloc_pages(), hugepage (and similarly
+    large order) allocations will not retry unless explicitly marked
+    __GFP_REPEAT. However, the current retry logic is nearly an infinite
+    loop (or until reclaim does no progress whatsoever). For these costly
+    allocations, that seems like overkill and could potentially never
+    terminate. Mel observed that allowing current __GFP_REPEAT semantics for
+    hugepage allocations essentially killed the system. I believe this is
+    because we may continue to reclaim small orders of pages all over, but
+    never have enough to satisfy the hugepage allocation request. This is
+    clearly only a problem for large order allocations, of which hugepages
+    are the most obvious (to me).
+    
+    Modify try_to_free_pages() to indicate how many pages were reclaimed.
+    Use that information in __alloc_pages() to eventually fail a large
+    __GFP_REPEAT allocation when we've reclaimed an order of pages equal to
+    or greater than the allocation's order. This relies on lumpy reclaim
+    functioning as advertised. Due to fragmentation, lumpy reclaim may not
+    be able to free up the order needed in one invocation, so multiple
+    iterations may be requred. In other words, the more fragmented memory
+    is, the more retry attempts __GFP_REPEAT will make (particularly for
+    higher order allocations).
+    
+    This changes the semantics of __GFP_REPEAT subtly, but *only* for
+    allocations > PAGE_ALLOC_COSTLY_ORDER. With this patch, for those size
+    allocations, we will try up to some point (at least 1<<order reclaimed
+    pages), rather than forever (which is the case for allocations <=
+    PAGE_ALLOC_COSTLY_ORDER).
+    
+    This change improves the /proc/sys/vm/nr_hugepages interface with a
+    follow-on patch that makes pool allocations use __GFP_REPEAT. Rather
+    than administrators repeatedly echo'ing a particular value into the
+    sysctl, and forcing reclaim into action manually, this change allows for
+    the sysctl to attempt a reasonable effort itself. Similarly, dynamic
+    pool growth should be more successful under load, as lumpy reclaim can
+    try to free up pages, rather than failing right away.
+    
+    Choosing to reclaim only up to the order of the requested allocation
+    strikes a balance between not failing hugepage allocations and returning
+    to the caller when it's unlikely to every succeed. Because of lumpy
+    reclaim, if we have freed the order requested, hopefully it has been in
+    big chunks and those chunks will allow our allocation to succeed. If
+    that isn't the case after freeing up the current order, I don't think it
+    is likely to succeed in the future, although it is possible given a
+    particular fragmentation pattern.
+    
+    Signed-off-by: Nishanth Aravamudan <nacc@us.ibm.com>
+    Cc: Andy Whitcroft <apw@shadowen.org>
+    Tested-by: Mel Gorman <mel@csn.ul.ie>
+    Cc: Dave Hansen <haveblue@us.ibm.com>
+    Cc: Christoph Lameter <clameter@sgi.com>
+    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
+    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
+
+commit ab857d09386661145924c9403792234aeca4bdff
+Author: Nishanth Aravamudan <nacc@us.ibm.com>
+Date:   Tue Apr 29 00:58:23 2008 -0700
+
+    mm: fix misleading __GFP_REPEAT related comments
+    
+    The definition and use of __GFP_REPEAT, __GFP_NOFAIL and __GFP_NORETRY in the
+    core VM have somewhat differing comments as to their actual semantics.
+    Annoyingly, the flags definition has inline and header comments, which might
+    be interpreted as not being equivalent.  Just add references to the header
+    comments in the inline ones so they don't go out of sync in the future.  In
+    their use in __alloc_pages() clarify that the current implementation treats
+    low-order allocations and __GFP_REPEAT allocations as distinct cases.
+    
+    To clarify, the flags' semantics are:
+    
+    __GFP_NORETRY means try no harder than one run through __alloc_pages
+    
+    __GFP_REPEAT means __GFP_NOFAIL
+    
+    __GFP_NOFAIL means repeat forever
+    
+    order <= PAGE_ALLOC_COSTLY_ORDER means __GFP_NOFAIL
+    
+    Signed-off-by: Nishanth Aravamudan <nacc@us.ibm.com>
+    Acked-by: Mel Gorman <mel@csn.ul.ie>
+    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
+    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
+
+commit 86051ca5eaf5e560113ec7673462804c54284456
+Author: KAMEZAWA Hiroyuki <kamezawa.hiroyu@jp.fujitsu.com>
+Date:   Tue Apr 29 00:58:21 2008 -0700
+
+    mm: fix usemap initialization
+    
+    usemap must be initialized only when pfn is within zone.  If not, it corrupts
+    memory.
+    
+    And this patch also reduces the number of calls to set_pageblock_migratetype()
+    from
+            (pfn & (pageblock_nr_pages -1)
+    to
+            !(pfn & (pageblock_nr_pages-1)
+    it should be called once per pageblock.
+    
+    Signed-off-by: KAMEZAWA Hiroyuki <kamezawa.hiroyu@jp.fujitsu.com>
+    Acked-by: Mel Gorman <mel@csn.ul.ie>
+    Cc: Hugh Dickins <hugh@veritas.com>
+    Cc: Shi Weihua <shiwh@cn.fujitsu.com>
+    Cc: Balbir Singh <balbir@in.ibm.com>
+    Cc: Pavel Emelyanov <xemul@openvz.org>
+    Cc: <stable@kernel.org>
+    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
+    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
+
+commit 66fb9d120e91050093b8ce4c1daa2e440660152b
+Author: Thomas Renninger <trenn@suse.de>
+Date:   Wed Apr 16 20:52:02 2008 +0200
+
+    ACPI: Cleanup: Remove unneeded, multiple local dummy variables
+    
+    Signed-off-by: Thomas Renninger <trenn@suse.de>
+    Signed-off-by: Len Brown <len.brown@intel.com>
+
+commit c46e5658a0b81891532705bd65592afe091a5967
+Author: Dmitry Torokhov <dmitry.torokhov@gmail.com>
+Date:   Mon Nov 5 11:43:36 2007 -0500
+
+    ACPI: video - fix permissions on some proc entries
+    
+    POST and DOS are supposed to be writable but permissions
+    did not allow it.
+    
+    Signed-off-by: Dmitry Torokhov <dtor@mail.ru>
+    Acked-by: Zhang Rui <rui.zhang@intel.com>
+    Signed-off-by: Len Brown <len.brown@intel.com>
+
+commit 251cb0bc795f5c0d8ca27df093319e5b39966174
+Author: Dmitry Torokhov <dmitry.torokhov@gmail.com>
+Date:   Mon Nov 5 11:43:34 2007 -0500
+
+    ACPI: video - properly handle errors when registering proc elements
+    
+    Have acpi_video_device_add_fs() and acpi_video_bus_add_fs()
+    properly unwind proc creation after error.
+    
+    Signed-off-by: Dmitry Torokhov <dtor@mail.ru>
+    Acked-by: Zhang Rui <rui.zhang@intel.com>
+    Signed-off-by: Len Brown <len.brown@intel.com>
+
+commit 78eed028f13b1a0b2612368dff3786e400e6cf8b
+Author: Dmitry Torokhov <dmitry.torokhov@gmail.com>
+Date:   Mon Nov 5 11:43:33 2007 -0500
+
+    ACPI: video - do not store invalid entries in attached_array list
+    
+    this is a cleanup, not a change to function.
+    
+    Signed-off-by: Dmitry Torokhov <dtor@mail.ru>
+    Acked-by: Zhang Rui <rui.zhang@intel.com>
+    Signed-off-by: Len Brown <len.brown@intel.com>
+
+commit 2c6e33c366bff2f839df60d9235ff09143e28dd9
+Author: Len Brown <len.brown@intel.com>
+Date:   Wed Apr 23 18:02:52 2008 -0400
+
+    ACPI: re-name acpi_pm_ops to acpi_suspend_ops
+    
+    ... as they are platform_suspend_ops after all.
+    
+    cosmetic re-name only, no functional change.
+    
+    Signed-off-by: Len Brown <len.brown@intel.com>
+
+commit e7ae1e7ef9b4ef50444a49611dab92cb778eb97c
+Author: Ingo Molnar <mingo@elte.hu>
+Date:   Tue Apr 29 10:21:20 2008 +0200
+
+    ACER_WMI/ASUS_LAPTOP: fix build bug
+    
+    randconfig testing in x86.git found the following upstream build bug:
+    
+     drivers/built-in.o: In function `acer_led_exit':
+     acer-wmi.c:(.text+0xdc76e): undefined reference to `led_classdev_unregister'
+     drivers/built-in.o: In function `acer_platform_probe':
+     acer-wmi.c:(.devinit.text+0x63e6): undefined reference to `led_classdev_register'
+    
+    which was due to acer-wmi.o only depending on CONFIG_LEDS_CLASS, while
+    also using a symbol offered by CONFIG_NEW_LEDS. Also fix a similar bug
+    in CONFIG_ASUS_LAPTOP.
+    
+    Signed-off-by: Ingo Molnar <mingo@elte.hu>
+    Signed-off-by: Len Brown <len.brown@intel.com>
+
+commit 90fe17f4df2f830601ffd422b11d1f7f9a9d0355
+Author: Cyrill Gorcunov <gorcunov@gmail.com>
+Date:   Fri Apr 18 13:27:29 2008 -0700
+
+    thinkpad_acpi: fix possible NULL pointer dereference if kstrdup failed
+    
+    Signed-off-by: Cyrill Gorcunov <gorcunov@gmail.com>
+    Acked-by: Henrique de Moraes Holschuh <hmh@hmh.eng.br>
+    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
+    Signed-off-by: Len Brown <len.brown@intel.com>
+
+commit a815ab8b5891f3d2515316655729272f68269e3b
+Author: Li Zefan <lizf@cn.fujitsu.com>
+Date:   Fri Apr 18 13:27:29 2008 -0700
+
+    ACPI: check a return value correctly in acpi_power_get_context()
+    
+    We should check *resource != NULL rather than resource != NULL, which will be
+    always true.
+    
+    Signed-off-by: Li Zefan <lizf@cn.fujitsu.com>
+    Acked-by: Zhao Yakui <yakui.zhao@intel.com>
+    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
+    Signed-off-by: Len Brown <len.brown@intel.com>
+
+commit 2a241d77cfdab08544a78057a4b24c9a98dc79d0
+Author: Adrian Bunk <bunk@kernel.org>
+Date:   Mon Mar 31 02:05:40 2008 +0300
+
+    #if 0 acpi/bay.c:eject_removable_drive()
+    
+    This patch #if 0's the unused eject_removable_drive().
+    
+    Signed-off-by: Adrian Bunk <bunk@kernel.org>
+    Signed-off-by: Len Brown <len.brown@intel.com>
+
+commit e1faa9da284d14487ed4280b4e87cfde8e1539af
+Author: Corentin Chary <corentincj@iksaif.net>
+Date:   Thu Mar 13 12:57:18 2008 +0100
+
+    eeepc-laptop: add hwmon fan control
+    
+    Adds an hwmon interface to control the fan.
+    
+    Signed-off-by: Corentin Chary <corentincj@iksaif.net>
+    Signed-off-by: Len Brown <len.brown@intel.com>
+
+commit a5fa429b4b19cccd3f91a98af891c7ba2706cc1d
+Author: Corentin Chary <corentincj@iksaif.net>
+Date:   Thu Mar 13 12:56:37 2008 +0100
+
+    eeepc-laptop: add backlight
+    
+    Add backlight class support to the eeepc-laptop driver.
+    
+    Signed-off-by: Corentin Chary <corentincj@iksaif.net>
+    Signed-off-by: Len Brown <len.brown@intel.com>
+
+commit e59f87966adef2cb03d419530e3ade5159487d6d
+Author: Eric Cooper <ecc@cmu.edu>
+Date:   Thu Mar 13 12:55:46 2008 +0100
+
+    eeepc-laptop: add base driver
+    
+    This patch is based on Eric Cooper's work to clean the original asus_acpi
+    given by Asus.  It's a platform driver (/sys/devices/platform/eeepc/)
+    wich support:
+         - hotkeys - wlan on/off - camera on/off - cardr on/off
+    
+    Signed-off-by: Corentin Chary <corentincj@iksaif.net>
+    Signed-off-by: Len Brown <len.brown@intel.com>
+
+commit 68f12ae5d778279e13e406d3913c74c592307770
+Author: Henrique de Moraes Holschuh <hmh@hmh.eng.br>
+Date:   Sat Apr 26 01:02:30 2008 -0300
+
+    ACPI: thinkpad-acpi: bump up version to 0.20
+    
+    Full LED sysfs support, and the rest of the assorted minor fixes and
+    enhancements are a good reason to checkpoint a new version...
+    
+    Signed-off-by: Henrique de Moraes Holschuh <hmh@hmh.eng.br>
+    Signed-off-by: Len Brown <len.brown@intel.com>
+
+commit 3f6cb5630a5994f58c3cf620d0f6d71ff626229d
+Author: Henrique de Moraes Holschuh <hmh@hmh.eng.br>
+Date:   Sat Apr 26 01:02:29 2008 -0300
+
+    ACPI: thinkpad-acpi: fix selects in Kconfig
+    
+    Add missing select for BACKLIGHT_LCD_SUPPORT, as select doesn't select the
+    dependencies of a symbol for us.
+    
+    Also, "select INPUT" in Kconfig.  We are not an Input device, nor are we
+    anywhere close to the input subsystem in the Kconfig tree, so using
+    "depends on INPUT" is not user-friendly at all.
+    
+    Signed-off-by: Henrique de Moraes Holschuh <hmh@hmh.eng.br>
+    Signed-off-by: Len Brown <len.brown@intel.com>
+
+commit e0e3c0615abdb1c3e28356595f7be87627288d5b
+Author: Henrique de Moraes Holschuh <hmh@hmh.eng.br>
+Date:   Sat Apr 26 01:02:28 2008 -0300
+
+    ACPI: thinkpad-acpi: use a private workqueue
+    
+    Switch all task workers to a private thinkpad-acpi workqueue.
+    
+    This way, we don't risk causing trouble for other tasks scheduled to the
+    default work queue, as our workers end up needing to access the ACPI EC,
+    run ACPI AML code, trigger SMI traps... and none of those are exactly known
+    to be fast, simple operations.
+    
+    Signed-off-by: Henrique de Moraes Holschuh <hmh@hmh.eng.br>
+    Signed-off-by: Len Brown <len.brown@intel.com>
+
+commit 10cc92759bb5d6031d308bdde96775f74082bb44
+Author: Henrique de Moraes Holschuh <hmh@hmh.eng.br>
+Date:   Sat Apr 26 01:02:27 2008 -0300
+
+    ACPI: thinkpad-acpi: fluff really minor fix
+    
+    Fix a minor (nano?) thing that bothered me at exactly at the wrong time.
+    
+    Signed-off-by: Henrique de Moraes Holschuh <hmh@hmh.eng.br>
+    Signed-off-by: Len Brown <len.brown@intel.com>
+
+commit 65807cc284dd291b024dd6e55de88feb16b4230a
+Author: Henrique de Moraes Holschuh <hmh@hmh.eng.br>
+Date:   Sat Apr 26 01:02:26 2008 -0300
+
+    ACPI: thinkpad-acpi: use uppercase for "LED" on user documentation
+    
+    Change all occourences of the "led" word to full uppercase in user
+    documentation.
+    
+    Signed-off-by: Henrique de Moraes Holschuh <hmh@hmh.eng.br>
+    Acked-by: Randy Dunlap <randy.dunlap@oracle.com>
+    Signed-off-by: Len Brown <len.brown@intel.com>
+
+commit af116101924914a9655dfad108548d0db58c40f9
+Author: Henrique de Moraes Holschuh <hmh@hmh.eng.br>
+Date:   Sat Apr 26 01:02:25 2008 -0300
+
+    ACPI: thinkpad-acpi: add sysfs led class support to thinkpad leds (v3.2)
+    
+    Add a sysfs led class interface to the led subdriver.
+    
+    Signed-off-by: Henrique de Moraes Holschuh <hmh@hmh.eng.br>
+    Cc: Richard Purdie <rpurdie@rpsys.net>
+    Signed-off-by: Len Brown <len.brown@intel.com>
+
+commit e306501d1c4ff610feaba74ac35dd13e470480e6
+Author: Henrique de Moraes Holschuh <hmh@hmh.eng.br>
+Date:   Sat Apr 26 01:02:24 2008 -0300
+
+    ACPI: thinkpad-acpi: add sysfs led class support for thinklight (v3.1)
+    
+    Add a sysfs led class interface to the thinklight (light subdriver).
+    
+    Signed-off-by: Henrique de Moraes Holschuh <hmh@hmh.eng.br>
+    Cc: Richard Purdie <rpurdie@rpsys.net>
+    Signed-off-by: Len Brown <len.brown@intel.com>
+
+commit 4fa6811b8ade1b7839342824939817a8fc751539
+Author: Henrique de Moraes Holschuh <hmh@hmh.eng.br>
+Date:   Sat Apr 26 01:02:23 2008 -0300
+
+    ACPI: thinkpad-acpi: prepare light and LED for sysfs support
+    
+    Do some preparatory work to add sysfs support to the thinklight and
+    thinkpad leds driver.
+    
+    Signed-off-by: Henrique de Moraes Holschuh <hmh@hmh.eng.br>
+    Signed-off-by: Len Brown <len.brown@intel.com>
+
+commit 95e57ab2cbd8b016327b23d76da8a96cbd26ac0c
+Author: Henrique de Moraes Holschuh <hmh@hmh.eng.br>
+Date:   Sat Apr 26 01:02:22 2008 -0300
+
+    ACPI: thinkpad-acpi: claim tpacpi as an official short handle (v1.1)
+    
+    Unfortunately, a lot of stuff in the kernel has size limitations, so
+    "thinkpad-acpi" ends up eating up too much real estate.  We were using
+    "tpacpi" in symbols already, but this shorthand was not visible to
+    userland.
+    
+    Document that the driver will use tpacpi as a short hand where necessary,
+    and use it to name the kernel thread for NVRAM polling (now named
+    "ktpacpi_nvramd").
+    
+    Also, register a module alias with the shorthand.  One can refer to the
+    module using the shorthand name.
+    
+    Signed-off-by: Henrique de Moraes Holschuh <hmh@hmh.eng.br>
+    Signed-off-by: Len Brown <len.brown@intel.com>
+
+commit e11aecf1379e7c4a0293182096e38e5a336696b2
+Author: Henrique de Moraes Holschuh <hmh@hmh.eng.br>
+Date:   Sat Apr 26 01:02:21 2008 -0300
+
+    ACPI: thinkpad-acpi: fix brightness dimming control bug
+    
+    ibm-acpi and thinkpad-acpi did not know about bit 5 of the EC backlight
+    level control register (EC 0x31), so it was always forced to zero on
+    any writes.
+    
+    This would disable the BIOS option to *not* use a dimmer backlight level
+    scale while on battery, and who knows what else (there are two other
+    control bits of unknown function).
+    
+    Bit 5 controls the "reduce backlight levels when on battery" optional
+    functionality (active low).  Bits 6 and 7 are better left alone as well,
+    instead of being forced to zero.
+    
+    Signed-off-by: Henrique de Moraes Holschuh <hmh@hmh.eng.br>
+    Signed-off-by: Len Brown <len.brown@intel.com>
+
+commit 2d5e94d7ca315f859a0eee1366838e8ad34dd7b2
+Author: Henrique de Moraes Holschuh <hmh@hmh.eng.br>
+Date:   Sat Apr 26 01:02:20 2008 -0300
+
+    ACPI: thinkpad-acpi: rate-limit CMOS/EC unsynced error messages
+    
+    If userspace applications mess with the CMOS NVRAM, or something causes
+    both the ACPI firmware and thinkpad-acpi to try to change the brightness at
+    the same time, it is possible to have the CMOS and EC registers for the
+    current brightness go out of sync.
+    
+    Should that happen, thinkpad-acpi could be really obnoxious when using a
+    brightness_mode of 3 (both EC and CMOS).  Instead of complaining a massive
+    number of times, make sure to complain only once until EC and CMOS are back
+    in sync.
+    
+    Signed-off-by: Henrique de Moraes Holschuh <hmh@hmh.eng.br>
+    Cc: Joerg Platte <lists@naasa.net>
+    Signed-off-by: Len Brown <len.brown@intel.com>
+
+commit 8c74adbc692a3cb040cc69d7ca3dfd86d75860a8
+Author: Henrique de Moraes Holschuh <hmh@hmh.eng.br>
+Date:   Sat Apr 26 01:02:19 2008 -0300
+
+    ACPI: thinkpad-acpi: enhance box identification output (v2)
+    
+    During initialization, thinkpad-acpi outputs some messages to make sure
+    releavant box identification information is easily available in-line with
+    the rest of the driver messages.
+    
+    Enhance those messages to output the alfanumeric model number as well.
+    
+    Signed-off-by: Henrique de Moraes Holschuh <hmh@hmh.eng.br>
+    Signed-off-by: Len Brown <len.brown@intel.com>
+
+commit 92889022250d736e135ca92fbffd1ab0ea4780d1
+Author: Henrique de Moraes Holschuh <hmh@hmh.eng.br>
+Date:   Sat Apr 26 01:02:18 2008 -0300
+
+    ACPI: thinkpad-acpi: warn once about weird hotkey masks
+    
+    thinkpad-acpi knows for a while now how to best program the hotkeys by
+    default, and always enable them by default.  Unfortunately, this
+    information has not filtered down everywhere it needs to, yet.  Notably,
+    old ibm-acpi documentation and most "thinkpad setup guides" will have wrong
+    information on this area.
+    
+    Warn the local admin once whenever any of the following patterns are met:
+    
+    1. Attempts to set hotkey mask to 0xffff (artifact from docs and config
+       for the old ibm-acpi driver and behaviour).  This mask makes no
+       real-world sense;
+    
+    2. Attempts to set hotkey mask to 0xffffffff, which means the user is
+       trying to just have "everything work" without even reading the
+       documentation, or that we need to get a bug report, because there
+       is a new thinkpad out there with new exciting hot keys :-)
+    
+    3. Attempts to set hotkey mask to 0xffffff, which is almost never the
+       correct way to set up volume and brightness event reporting (and with
+       the current state-of-the-art, it is known to never be right way to do
+       it).
+    
+    The driver will perform any and all requested operations, though,
+    regardless of any warnings.  I hope these warnings can be removed one or
+    two years from now.
+    
+    Signed-off-by: Henrique de Moraes Holschuh <hmh@hmh.eng.br>
+    Signed-off-by: Len Brown <len.brown@intel.com>
+
+commit b59727965d7f286489206c292e2788d4835a8a23
+Author: Henrique de Moraes Holschuh <hmh@hmh.eng.br>
+Date:   Sat Apr 26 01:02:17 2008 -0300
+
+    ACPI: thinkpad-acpi: BIOS backlight mode helper (v2.1)
+    
+    Lenovo ThinkPads with generic ACPI backlight level control can be easily
+    set to react to keyboard brightness key presses in a more predictable way
+    than what they do when in "DOS / bootloader" mode after Linux brings
+    up the ACPI interface.
+    
+    The switch to the ACPI backlight mode in the firmware is designed to be
+    safe to use only as an one way trapdoor.  One is not to force the firmware
+    to switch back to "DOS/bootloader" mode except by rebooting.  The mode
+    switch itself is performed by calling any of the ACPI _BCL methods at least
+    once.
+    
+    When in ACPI mode, the backlight firmware just issues (standard) events for
+    the brightness up/down hot key presses along with the non-standard HKEY
+    events which thinkpad-acpi traps, and doesn't touch the hardware.
+    
+    thinkpad-acpi will:
+    
+    1. Place the ThinkPad firmware in ACPI backlight control mode
+       if one is available
+    2. Suppress HKEY backlight change notifications by default
+       to avoid double-reporting when ACPI video is loaded when
+       the ThinkPad is in ACPI backlight control mode
+    3. Urge the user to load the ACPI video driver
+    
+    The user is free to use either the ACPI video driver to get the brightness
+    key events, or to override the thinkpad-acpi default hotkey mask to get
+    them from thinkpad-acpi as well (this will result in duplicate events if
+    ACPI video is loaded, so let's hope distros won't screw this up).
+    
+    Provided userspace is sane, all should work (and *keep* working), which is
+    more that can be said about the non-ACPI mode of the new Lenovo ThinkPad
+    BIOSes when coupled to current userspace and X.org drivers.
+    
+    Full guidelines for backlight hot key reporting and use of the
+    thinkpad-acpi backlight interface have been added to the documentation.
+    
+    Signed-off-by: Henrique de Moraes Holschuh <hmh@hmh.eng.br>
+    Cc: Matthew Garrett <mjg59@srcf.ucam.org>
+    Cc: Thomas Renninger <trenn@suse.de>
+    Signed-off-by: Len Brown <len.brown@intel.com>
+
+commit 822252521651ad74a6d41e712d790e2f10838a67
+Author: Bartlomiej Sieka <tur@semihalf.com>
+Date:   Tue Apr 15 20:36:36 2008 +1000
+
+    [POWERPC] mpc5200: defconfigs for CM5200, Lite5200B, Motion-PRO and TQM5200
+    
+    Board-specific defconfigs based on current mpc5200_defconfig, archival
+    lite5200_defconfig, and [cm5200|motionpro|tqm5200]_defconfig from the
+    linux-2.6-denx tree. Kernels build using these defconfigs were verified
+    to boot with root filesystem mounted over NFS on Motion-PRO, TQM5200
+    and Lite5200B boards. CM5200 target was not tested due to hardware
+    unavailability.
+    
+    Signed-off-by: Bartlomiej Sieka <tur@semihalf.com>
+    Signed-off-by: Grant Likely <grant.likely@secretlab.ca>
+
+commit a2884f37b6fe0074df70ebeb3a6c54201267663c
+Author: Grant Likely <grant.likely@secretlab.ca>
+Date:   Tue Apr 29 07:19:07 2008 -0600
+
+    [POWERPC] mpc5200: Switch mpc5200 dts files to dts-v1 format
+    
+    Signed-off-by: Grant Likely <grant.likely@secretlab.ca>
+
+commit 8f3ba2dc811228213bcbdc2c8b389a8d6fa66c09
+Author: Sascha Hauer <s.hauer@pengutronix.de>
+Date:   Wed Apr 16 01:44:39 2008 +1000
+
+    [POWERPC] mpc5200: Fix FEC error handling on FIFO errors
+    
+    The error handling for the mpc5200 fec interrupt is broken. The intended
+    behaviour is like this:
+    
+    * If one of FEC_IEVENT_RFIFO_ERROR and FEC_IEVENT_XFIFO_ERROR happens,
+      the datasheet says (MPC5200B User's Guide R1.2, p. 14-13): "When this
+      occurs, software must ensure both the FIFO Controller and BestComm are
+      soft-reset".
+    
+    * On any other error (non-TFINT) interrupt, just issue a debug message.
+    
+    Signed-off-by: Sascha Hauer <s.hauer@pengutronix.de>
+    Signed-off-by: Grant Likely <grant.likely@secretlab.ca>
+
+commit 106757b38fffbe1f015b10a6d4a4f92e8a3881b9
+Author: Sascha Hauer <s.hauer@pengutronix.de>
+Date:   Fri Apr 25 23:48:05 2008 +1000
+
+    [POWERPC] mpc5200: add Phytec pcm030 board support
+    
+    Add board support for the Phytec pcm030 mpc5200b based board. It
+    does not need any platform specific fixups and as such is handled
+    as a mpc5200 simple platform.
+    
+    Signed-off-by: Sascha Hauer <s.hauer@pengutronix.de>
+    Signed-off-by: Grant Likely <grant.likely@secretlab.ca>
+
+commit 3cd2550c736688c7f2651134e08bd5b5db5bed70
+Author: Sascha Hauer <s.hauer@pengutronix.de>
+Date:   Fri Apr 25 20:56:04 2008 +1000
+
+    [POWERPC] mpc5200: add gpiolib support for mpc5200
+    
+    This patch adds gpiolib support for mpc5200 SOCs.
+    
+    Signed-off-by: Sascha Hauer <s.hauer@pengutronix.de>
+    Signed-off-by: Grant Likely <grant.likely@secretlab.ca>
+
+commit f800ab44f5cd094743dc3df371bcf986375f5774
+Author: Sascha Hauer <s.hauer@pengutronix.de>
+Date:   Wed Apr 16 01:29:54 2008 +1000
+
+    [POWERPC] mpc5200: add interrupt type function
+    
+    Add a set_type function for external (GPIO) interrupts.
+    
+    Signed-off-by: Juergen Beisert <j.beisert@pengutronix.de>
+    Signed-off-by: Sascha Hauer <s.hauer@pengutronix.de>
+    Signed-off-by: Grant Likely <grant.likely@secretlab.ca>
+
+commit bc775eac63c16dbcfabc4c6e949c0228edf3e11f
+Author: Grant Likely <grant.likely@secretlab.ca>
+Date:   Tue Apr 29 06:40:37 2008 -0600
+
+    [POWERPC] mpc5200: Fix unterminated of_device_id table
+    
+    If CONFIG_PPC_MPC5121 is not set, then the of_device_id table for the
+    mpc5200 serial driver will not get terminated with a NULL entry.
+    
+    Signed-off-by: Grant Likely <grant.likely@secretlab.ca>
+
+commit ac9fafa1243640349aa481adf473db283a695766
+Author: Alan D. Brunelle <Alan.Brunelle@hp.com>
+Date:   Tue Apr 29 14:44:19 2008 +0200
+
+    block: Skip I/O merges when disabled
+    
+    The block I/O + elevator + I/O scheduler code spend a lot of time trying
+    to merge I/Os -- rightfully so under "normal" circumstances. However,
+    if one were to know that the incoming I/O stream was /very/ random in
+    nature, the cycles are wasted.
+    
+    This patch adds a per-request_queue tunable that (when set) disables
     merge attempts (beyond the simple one-hit cache check), thus freeing up
     a non-trivial amount of CPU cycles.
     

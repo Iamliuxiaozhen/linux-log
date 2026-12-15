@@ -1,3 +1,637 @@
+    ipmi:si: Handle waiting messages when BMC failure detected
+    
+    If a BMC failure is detected, the current message is returned with an
+    error.  However, if there was a waiting message, it would not be
+    handled.
+    
+    Add a check for the waiting message after handling the current message.
+    
+    Suggested-by: Guenter Roeck <linux@roeck-us.net>
+    Reported-by: Rafael J. Wysocki <rafael@kernel.org>
+    Closes: https://lore.kernel.org/linux-acpi/CAK8fFZ58fidGUCHi5WFX0uoTPzveUUDzT=k=AAm4yWo3bAuCFg@mail.gmail.com/
+    Fixes: bc3a9d217755 ("ipmi:si: Gracefully handle if the BMC is non-functional")
+    Cc: stable@vger.kernel.org # 4.18
+    Signed-off-by: Corey Minyard <corey@minyard.net>
+
+commit 3ddfbfbc78ac1d3d9e95098fb6a32b57b8a0dcae
+Author: John Garry <john.garry@linux.dev>
+Date:   Thu Feb 5 17:11:14 2026 +0000
+
+    nvme: correct comment about nvme_ns_remove()
+    
+    The comment in nvme_mpath_remove_disk() references nvme_remove_ns(), which
+    should be nvme_ns_remove().
+    
+    Reviewed-by: Christoph Hellwig <hch@lst.de>
+    Signed-off-by: John Garry <john.g.garry@oracle.com>
+    Signed-off-by: Keith Busch <kbusch@kernel.org>
+
+commit 63059500b124254c2630b2f8c46cb3555e726f52
+Author: John Garry <john.garry@linux.dev>
+Date:   Thu Feb 5 17:11:15 2026 +0000
+
+    nvme: stop setting namespace gendisk device driver data
+    
+    Since commit 1f4137e882c6 ("nvme: move passthrough logging attribute to
+    head"), we stopped using the namespace to hold the passthrough logging
+    enabled attribute. There is now nowhere now which looks up the gendisk dev
+    driver data, so stop setting it.
+    
+    Incidentally, it would have been better to set this before adding the
+    disk.
+    
+    Reviewed-by: Christoph Hellwig <hch@lst.de>
+    Signed-off-by: John Garry <john.g.garry@oracle.com>
+    Signed-off-by: Keith Busch <kbusch@kernel.org>
+
+commit e5e66adfe45a6480d96b4e40edc05883915f44b2
+Author: Dapeng Mi <dapeng1.mi@linux.intel.com>
+Date:   Tue Feb 3 10:43:56 2026 +0800
+
+    perf regs: Remove __weak attributive arch_sdt_arg_parse_op() function
+    
+    In line with the previous patch, the __weak arch_sdt_arg_parse_op()
+    function is removed.
+    
+    Architectural-specific implementations in the arch/ directory are now
+    converted into sub-functions within the util/perf-regs-arch/ directory.
+    
+    The perf_sdt_arg_parse_op() function will call these sub-functions based
+    on the EM_HOST.
+    
+    This change enables cross-architecture calls to arch_sdt_arg_parse_op().
+    
+    No functional changes are intended.
+    
+    Suggested-by: Ian Rogers <irogers@google.com>
+    Reviewed-by: Ian Rogers <irogers@google.com>
+    Signed-off-by: Dapeng Mi <dapeng1.mi@linux.intel.com>
+    Cc: Adrian Hunter <adrian.hunter@intel.com>
+    Cc: Albert Ou <aou@eecs.berkeley.edu>
+    Cc: Alexander Shishkin <alexander.shishkin@linux.intel.com>
+    Cc: Alexandre Ghiti <alex@ghiti.fr>
+    Cc: Guo Ren <guoren@kernel.org>
+    Cc: Ingo Molnar <mingo@redhat.com>
+    Cc: James Clark <james.clark@linaro.org>
+    Cc: John Garry <john.g.garry@oracle.com>
+    Cc: Mike Leach <mike.leach@linaro.org>
+    Cc: Namhyung Kim <namhyung@kernel.org>
+    Cc: Palmer Dabbelt <palmer@dabbelt.com>
+    Cc: Paul Walmsley <pjw@kernel.org>
+    Cc: Peter Zijlstra <peterz@infradead.org>
+    Cc: Thomas Falcon <thomas.falcon@intel.com>
+    Cc: Will Deacon <will@kernel.org>
+    Cc: Xudong Hao <xudong.hao@intel.com>
+    Cc: Zide Chen <zide.chen@intel.com>
+    [ Fixed up somme fuzz with powerpc and x86 Build files wrt removing perf_regs.o ]
+    Signed-off-by: Arnaldo Carvalho de Melo <acme@redhat.com>
+
+commit 16dccbb84203196dab2e578b27c3c8f549ebff66
+Author: Dapeng Mi <dapeng1.mi@linux.intel.com>
+Date:   Tue Feb 3 10:43:55 2026 +0800
+
+    perf regs: Remove __weak attributive arch__xxx_reg_mask() functions
+    
+    Currently, some architecture-specific perf-regs functions, such as
+    arch__intr_reg_mask() and arch__user_reg_mask(), are defined with the
+    __weak attribute.
+    
+    This approach ensures that only functions matching the architecture of
+    the build/run host are compiled and executed, reducing build time and
+    binary size.
+    
+    However, this __weak attribute restricts these functions to be called
+    only on the same architecture, preventing cross-architecture
+    functionality.
+    
+    For example, a perf.data file captured on x86 cannot be parsed on an ARM
+    platform.
+    
+    To address this limitation, this patch removes the __weak attribute from
+    these perf-regs functions.
+    
+    The architecture-specific code is moved from the arch/ directory to the
+    util/perf-regs-arch/ directory.
+    
+    The appropriate architectural functions are then called based on the
+    EM_HOST.
+    
+    No functional changes are intended.
+    
+    Suggested-by: Ian Rogers <irogers@google.com>
+    Reviewed-by: Ian Rogers <irogers@google.com>
+    Signed-off-by: Dapeng Mi <dapeng1.mi@linux.intel.com>
+    Cc: Adrian Hunter <adrian.hunter@intel.com>
+    Cc: Albert Ou <aou@eecs.berkeley.edu>
+    Cc: Alexander Shishkin <alexander.shishkin@linux.intel.com>
+    Cc: Alexandre Ghiti <alex@ghiti.fr>
+    Cc: Guo Ren <guoren@kernel.org>
+    Cc: Ingo Molnar <mingo@redhat.com>
+    Cc: James Clark <james.clark@linaro.org>
+    Cc: John Garry <john.g.garry@oracle.com>
+    Cc: Mike Leach <mike.leach@linaro.org>
+    Cc: Namhyung Kim <namhyung@kernel.org>
+    Cc: Palmer Dabbelt <palmer@dabbelt.com>
+    Cc: Paul Walmsley <pjw@kernel.org>
+    Cc: Peter Zijlstra <peterz@infradead.org>
+    Cc: Thomas Falcon <thomas.falcon@intel.com>
+    Cc: Will Deacon <will@kernel.org>
+    Cc: Xudong Hao <xudong.hao@intel.com>
+    Cc: Zide Chen <zide.chen@intel.com>
+    [ Fixed up somme fuzz with s390 and riscv Build files wrt removing perf_regs.o ]
+    Signed-off-by: Arnaldo Carvalho de Melo <acme@redhat.com>
+
+commit e716e69cf67bb45c49653b884f88d8e97f454f50
+Author: Dapeng Mi <dapeng1.mi@linux.intel.com>
+Date:   Tue Feb 3 10:43:54 2026 +0800
+
+    perf arch: Update arch headers to use relative UAPI paths
+    
+    The architectural specific headers perf_regs.h currently rely on the
+    host architecture's 'asm/perf_regs.h'.
+    
+    This can lead to compilation inconsistencies or failures when including
+    and building perf for a target architecture that differs from the host's
+    architecture.
+    
+    Explicitly point to the UAPI headers within the tools source tree using
+    relative paths.
+    
+    This ensures that perf is always built against the intended
+    architecture.
+    
+    No functional changes are intended.
+    
+    Reviewed-by: Ian Rogers <irogers@google.com>
+    Signed-off-by: Dapeng Mi <dapeng1.mi@linux.intel.com>
+    Cc: Adrian Hunter <adrian.hunter@intel.com>
+    Cc: Albert Ou <aou@eecs.berkeley.edu>
+    Cc: Alexander Shishkin <alexander.shishkin@linux.intel.com>
+    Cc: Alexandre Ghiti <alex@ghiti.fr>
+    Cc: Guo Ren <guoren@kernel.org>
+    Cc: Ingo Molnar <mingo@redhat.com>
+    Cc: James Clark <james.clark@linaro.org>
+    Cc: John Garry <john.g.garry@oracle.com>
+    Cc: Mike Leach <mike.leach@linaro.org>
+    Cc: Namhyung Kim <namhyung@kernel.org>
+    Cc: Palmer Dabbelt <palmer@dabbelt.com>
+    Cc: Paul Walmsley <pjw@kernel.org>
+    Cc: Peter Zijlstra <peterz@infradead.org>
+    Cc: Thomas Falcon <thomas.falcon@intel.com>
+    Cc: Will Deacon <will@kernel.org>
+    Cc: Xudong Hao <xudong.hao@intel.com>
+    Cc: Zide Chen <zide.chen@intel.com>
+    Signed-off-by: Arnaldo Carvalho de Melo <acme@redhat.com>
+
+commit c2e28ae2946f473d6c340ebbeac0cf87be46d582
+Author: Dapeng Mi <dapeng1.mi@linux.intel.com>
+Date:   Tue Feb 3 10:43:53 2026 +0800
+
+    perf regs: Fix abort for "-I" or "--user-regs" options
+    
+    Fix an issue where the `perf` tool aborts unexpectedly when running the
+    following command:
+    
+    ```
+    perf record -e cycles -I -- true
+    
+     Usage: perf record [<options>] [<command>]
+        or: perf record [<options>] -- <command> [<options>]
+    
+        -I, --intr-regs[=<any register>]
+        sample selected machine registers on interrupt, use '-I?' to list register names
+    ```
+    
+    The usage of the `-I` or `--user-regs` options without specifying any
+    registers should default to sampling all general-purpose registers.
+    
+    However, this currently causes an abnormal termination.
+    
+    The issue was introduced by commit 3d06db9bad1a ("perf regs: Refactor
+     use of arch__sample_reg_masks() to perf_reg_name()").
+    
+    This patch resolves the problem, ensuring that the `-I` or `--user-regs`
+    options work as intended without causing an abort.
+    
+    Fixes: 3d06db9bad1ad8e6 ("perf regs: Refactor use of arch__sample_reg_masks() to perf_reg_name()")
+    Reviewed-by: Ian Rogers <irogers@google.com>
+    Signed-off-by: Dapeng Mi <dapeng1.mi@linux.intel.com>
+    Cc: Adrian Hunter <adrian.hunter@intel.com>
+    Cc: Albert Ou <aou@eecs.berkeley.edu>
+    Cc: Alexander Shishkin <alexander.shishkin@linux.intel.com>
+    Cc: Alexandre Ghiti <alex@ghiti.fr>
+    Cc: Guo Ren <guoren@kernel.org>
+    Cc: Ian Rogers <irogers@google.com>
+    Cc: Ingo Molnar <mingo@redhat.com>
+    Cc: James Clark <james.clark@linaro.org>
+    Cc: John Garry <john.g.garry@oracle.com>
+    Cc: linux-arm-kernel@lists.infradead.org
+    Cc: linux-csky@vger.kernel.org
+    Cc: linux-riscv@lists.infradead.org
+    Cc: Mike Leach <mike.leach@linaro.org>
+    Cc: Namhyung Kim <namhyung@kernel.org>
+    Cc: Palmer Dabbelt <palmer@dabbelt.com>
+    Cc: Paul Walmsley <pjw@kernel.org>
+    Cc: Peter Zijlstra <peterz@infradead.org>
+    Cc: Thomas Falcon <thomas.falcon@intel.com>
+    Cc: Will Deacon <will@kernel.org>
+    Cc: Xudong Hao <xudong.hao@intel.com>
+    Cc: Zide Chen <zide.chen@intel.com>
+    Signed-off-by: Arnaldo Carvalho de Melo <acme@redhat.com>
+
+commit 21bab791346e5b7902a04709231c0642ff6d69bc
+Author: Johan Hovold <johan@kernel.org>
+Date:   Wed Feb 4 15:28:49 2026 +0100
+
+    Revert "revocable: Revocable resource management"
+    
+    This reverts commit 62eb557580eb2177cf16c3fd2b6efadff297b29a.
+    
+    The revocable implementation uses two separate abstractions, struct
+    revocable_provider and struct revocable, in order to store the SRCU read
+    lock index which must be passed unaltered to srcu_read_unlock() in the
+    same context when a resource is no longer needed.
+    
+    With the merged revocable API, multiple threads could however share the
+    same struct revocable and therefore potentially overwrite the SRCU index
+    of another thread which can cause the SRCU synchronisation in
+    revocable_provider_revoke() to never complete. [1]
+    
+    An example revocable conversion of the gpiolib code also turned out to
+    be fundamentally flawed and could lead to use-after-free. [2]
+    
+    An attempt to address both issues was quickly put together and merged,
+    but revocable is still fundamentally broken. [3]
+    
+    Specifically, the latest design relies on RCU for storing a pointer to
+    the revocable provider, but since the resource can be shared by value
+    (e.g. as in the now reverted selftests) this does not work at all and
+    can also lead to use-after-free:
+    
+            static void revocable_provider_release(struct kref *kref)
+            {
+                    struct revocable_provider *rp = container_of(kref,
+                                    struct revocable_provider, kref);
+    
+                    cleanup_srcu_struct(&rp->srcu);
+                    kfree_rcu(rp, rcu);
+            }
+    
+            void revocable_provider_revoke(struct revocable_provider __rcu **rp_ptr)
+            {
+                    struct revocable_provider *rp;
+    
+                    rp = rcu_replace_pointer(*rp_ptr, NULL, 1);
+                    ...
+                    kref_put(&rp->kref, revocable_provider_release);
+            }
+    
+            int revocable_init(struct revocable_provider __rcu *_rp,
+                                    struct revocable *rev)
+            {
+                    struct revocable_provider *rp;
+    
+                    ...
+    
+                    scoped_guard(rcu) {
+                            rp = rcu_dereference(_rp);
+                            if (!rp)
+                                    return -ENODEV;
+    
+                            if (!kref_get_unless_zero(&rp->kref))
+                                    return -ENODEV;
+                    }
+    
+                    ...
+            }
+    
+            producer:
+    
+            priv->rp = revocable_provider_alloc(&priv->res);
+            // pass priv->rp by value to consumer
+            revocable_provider_revoke(&priv->rp);
+    
+            consumer:
+    
+            struct revocable_provider __rcu *rp = filp->private_data;
+            struct revocable *rev;
+    
+            revocable_init(rp, &rev);
+    
+    as _rp would still be non-NULL in revocable_init() regardless of whether
+    the producer has revoked the resource and set its pointer to NULL.
+    
+    Essentially revocable still relies on having a pointer to reference
+    counted driver data which holds the revocable provider, which makes all
+    the RCU protection unnecessary along with most of the current revocable
+    design and implementation.
+    
+    As the above shows, and as has been pointed out repeatedly elsewhere,
+    these kind of issues are not something that should be addressed
+    incrementally. [4]
+    
+    Revert the revocable implementation until a redesign has been proposed
+    and evaluated properly.
+    
+    Link: https://lore.kernel.org/all/20260124170535.11756-4-johan@kernel.org/ [1]
+    Link: https://lore.kernel.org/all/aXT45B6vLf9R3Pbf@hovoldconsulting.com/ [2]
+    Link: https://lore.kernel.org/all/20260129143733.45618-1-tzungbi@kernel.org/ [3]
+    Link: https://lore.kernel.org/all/aXobzoeooJqxMkEj@hovoldconsulting.com/ [4]
+    Signed-off-by: Johan Hovold <johan@kernel.org>
+    Link: https://patch.msgid.link/20260204142849.22055-4-johan@kernel.org
+    Signed-off-by: Greg Kroah-Hartman <gregkh@linuxfoundation.org>
+
+commit 7149ce34dd48886b3f69153c7f5533dd3fd5f47e
+Author: Johan Hovold <johan@kernel.org>
+Date:   Wed Feb 4 15:28:48 2026 +0100
+
+    Revert "revocable: Add Kunit test cases"
+    
+    This reverts commit cd7693419bb5abd91ad2f407dab69c480e417a61.
+    
+    The new revocable functionality is fundamentally broken and at a minimum
+    needs to be redesigned.
+    
+    Drop the revocable Kunit tests to allow the implementation to be reverted.
+    
+    Signed-off-by: Johan Hovold <johan@kernel.org>
+    Link: https://patch.msgid.link/20260204142849.22055-3-johan@kernel.org
+    Signed-off-by: Greg Kroah-Hartman <gregkh@linuxfoundation.org>
+
+commit 379a5aad4e8ce7bd0b1600c03ae0c9a28f66a183
+Author: Johan Hovold <johan@kernel.org>
+Date:   Wed Feb 4 15:28:47 2026 +0100
+
+    Revert "selftests: revocable: Add kselftest cases"
+    
+    This reverts commit 9d4502fef00fa7a798d3c0806d4da4466a7ffc6f.
+    
+    The new revocable functionality is fundamentally broken and at a minimum
+    needs to be redesigned.
+    
+    Drop the revocable selftests to allow the implementation to be reverted.
+    
+    Signed-off-by: Johan Hovold <johan@kernel.org>
+    Link: https://patch.msgid.link/20260204142849.22055-2-johan@kernel.org
+    Signed-off-by: Greg Kroah-Hartman <gregkh@linuxfoundation.org>
+
+commit cee275edcdb1acfdc8270f80e96f30750b633220
+Author: Ian Rogers <irogers@google.com>
+Date:   Thu Feb 5 10:36:03 2026 -0800
+
+    perf metricgroup: Don't early exit if no CPUID table exists
+    
+    The failure to find a table of metrics with a CPUID shouldn't early
+    exit as the metric code will now also consider the default table.
+    
+    When searching for a metric or metric group,
+    pmu_metrics_table__for_each_metric() considers all tables and so the
+    caller doesn't need to switch the table to do this.
+    
+    Fixes: c7adeb0974f18da4 ("perf jevents: Add set of common metrics based on default ones")
+    Reviewed-by: Leo Yan <leo.yan@arm.com>
+    Signed-off-by: Ian Rogers <irogers@google.com>
+    Tested-by: Leo Yan <leo.yan@arm.com>
+    Cc: Adrian Hunter <adrian.hunter@intel.com>
+    Cc: Alexander Shishkin <alexander.shishkin@linux.intel.com>
+    Cc: Ian Rogers <irogers@google.com>
+    Cc: Ingo Molnar <mingo@redhat.com>
+    Cc: James Clark <james.clark@linaro.org>
+    Cc: Jiri Olsa <jolsa@kernel.org>
+    Cc: Namhyung Kim <namhyung@kernel.org>
+    Cc: Peter Zijlstra <peterz@infradead.org>
+    Signed-off-by: Arnaldo Carvalho de Melo <acme@redhat.com>
+
+commit f637bb2eedc01aa533f2b1e57b6abd8ca864fea8
+Author: Ian Rogers <irogers@google.com>
+Date:   Thu Feb 5 10:36:02 2026 -0800
+
+    perf tests: build-test coverage for NO_JEVENTS=1
+    
+    Leo reported 'perf stat' being broken and this highlighted that the
+    'make NO_JEVENTS=1' variant is missing from 'make -C tools/perf
+    build-test', add it.
+    
+    Closes: https://lore.kernel.org/linux-perf-users/20260205175250.GC3529712@e132581.arm.com/
+    Reported-by: Leo Yan <leo.yan@arm.com>
+    Reviewed-by: Leo Yan <leo.yan@arm.com>
+    Signed-off-by: Ian Rogers <irogers@google.com>
+    Tested-by: Arnaldo Carvalho de Melo <acme@redhat.com>
+    Cc: Adrian Hunter <adrian.hunter@intel.com>
+    Cc: Alexander Shishkin <alexander.shishkin@linux.intel.com>
+    Cc: Ingo Molnar <mingo@redhat.com>
+    Cc: James Clark <james.clark@linaro.org>
+    Cc: Jiri Olsa <jolsa@kernel.org>
+    Cc: Namhyung Kim <namhyung@kernel.org>
+    Cc: Peter Zijlstra <peterz@infradead.org>
+    Signed-off-by: Arnaldo Carvalho de Melo <acme@redhat.com>
+
+commit 1d9622c3c1c12e317b0d3a16a26ea17090435d61
+Author: Ian Rogers <irogers@google.com>
+Date:   Tue Feb 3 20:26:29 2026 -0800
+
+    perf tests: Additional 'perf stat' tests
+    
+    Recently 'perf stat' regressed in per CPU mode [1].
+    
+    Let's expand test coverage to catch the same breakage again as well as
+    to test the repeat, pid, detailed and no aggregation options.
+    
+    [1] https://lore.kernel.org/linux-perf-users/cgja46br2smmznxs7kbeabs6zgv3b4olfqgh2fdp5mxk2yom4v@w6jjgov6hdi6/
+    
+    Signed-off-by: Ian Rogers <irogers@google.com>
+    Tested-by: Arnaldo Carvalho de Melo <acme@redhat.com>
+    Cc: Adrian Hunter <adrian.hunter@intel.com>
+    Cc: Alexander Shishkin <alexander.shishkin@linux.intel.com>
+    Cc: Andres Freund <andres@anarazel.de>
+    Cc: Ingo Molnar <mingo@redhat.com>
+    Cc: James Clark <james.clark@linaro.org>
+    Cc: Jiri Olsa <jolsa@kernel.org>
+    Cc: Namhyung Kim <namhyung@kernel.org>
+    Cc: Peter Zijlstra <peterz@infradead.org>
+    Cc: Thomas Richter <tmricht@linux.ibm.com>
+    Signed-off-by: Arnaldo Carvalho de Melo <acme@redhat.com>
+
+commit a108a6a4b9e8d81f6be0c0f8b93d3fbd57d2359e
+Author: Leo Yan <leo.yan@arm.com>
+Date:   Wed Feb 4 14:26:15 2026 +0000
+
+    perf record: Make logs more readable for event open failures
+    
+    Since commit ee27476fa3004f83 ("perf record: Skip don't fail for events
+    that don't open"), if a user does not have permission to access a PMU
+    event, perf reports:
+    
+      perf record -e cs_etm// -C 3 -- ls
+      Error:
+      Failure to open event 'cs_etm//u' on PMU 'cs_etm' which will be removed.
+      No fallback found for 'cs_etm//u' for error 13
+      Error:
+      Failure to open event 'dummy:u' on PMU 'software' which will be removed.
+      No fallback found for 'dummy:u' for error 13
+      Error:
+      Failure to open any events for recording.
+    
+    The log is not very helpful, as no clear indication of what "error 13"
+    means or how to address the issue.
+    
+    This commit restores evsel__open_strerror() to generate a readable error
+    message and print it out:
+    
+      perf record -e cs_etm// -C 3 -- ls
+      Error:
+      Failure to open event 'cs_etm//' on PMU 'cs_etm' which will be removed.
+      Access to performance monitoring and observability operations is limited.
+      Consider adjusting /proc/sys/kernel/perf_event_paranoid setting to open
+      access to performance monitoring and observability operations for processes
+      without CAP_PERFMON, CAP_SYS_PTRACE or CAP_SYS_ADMIN Linux capability.
+      More information can be found at 'Perf events and tool security' document:
+      https://www.kernel.org/doc/html/latest/admin-guide/perf-security.html
+      perf_event_paranoid setting is 1:
+        -1: Allow use of (almost) all events by all users
+            Ignore mlock limit after perf_event_mlock_kb without CAP_IPC_LOCK
+      >= 0: Disallow raw and ftrace function tracepoint access
+      >= 1: Disallow CPU event access
+      >= 2: Disallow kernel profiling
+      To make the adjusted perf_event_paranoid setting permanent preserve it
+      in /etc/sysctl.conf (e.g. kernel.perf_event_paranoid = <setting>)
+      Error:
+      Failure to open event 'dummy:u' on PMU 'software' which will be removed.
+      Access to performance monitoring and observability operations is limited.
+      Consider adjusting /proc/sys/kernel/perf_event_paranoid setting to open
+      access to performance monitoring and observability operations for processes
+      without CAP_PERFMON, CAP_SYS_PTRACE or CAP_SYS_ADMIN Linux capability.
+      More information can be found at 'Perf events and tool security' document:
+      https://www.kernel.org/doc/html/latest/admin-guide/perf-security.html
+      perf_event_paranoid setting is 1:
+        -1: Allow use of (almost) all events by all users
+            Ignore mlock limit after perf_event_mlock_kb without CAP_IPC_LOCK
+      >= 0: Disallow raw and ftrace function tracepoint access
+      >= 1: Disallow CPU event access
+      >= 2: Disallow kernel profiling
+      To make the adjusted perf_event_paranoid setting permanent preserve it
+      in /etc/sysctl.conf (e.g. kernel.perf_event_paranoid = <setting>)
+      Error:
+      Failure to open any events for recording.
+    
+    Reviewed-by: Ian Rogers <irogers@google.com>
+    Signed-off-by: Leo Yan <leo.yan@arm.com>
+    Cc: Adrian Hunter <adrian.hunter@intel.com>
+    Cc: James Clark <james.clark@linaro.org>
+    Cc: Jiri Olsa <jolsa@kernel.org>
+    Cc: Namhyung Kim <namhyung@kernel.org>
+    Signed-off-by: Arnaldo Carvalho de Melo <acme@redhat.com>
+
+commit da87d45b195148d670ab995367d52aa9e8a9a1fa
+Author: Andrei Kuchynski <akuchynski@chromium.org>
+Date:   Fri Feb 6 11:57:54 2026 +0000
+
+    usb: typec: ucsi: Add Thunderbolt alternate mode support
+    
+    Introduce support for Thunderbolt (TBT) alternate mode to the UCSI driver.
+    This allows the driver to manage the entry and exit of TBT altmode by
+    providing the necessary typec_altmode_ops.
+    
+    ucsi_altmode_update_active() is invoked when the Connector Partner Changed
+    bit is set in the GET_CONNECTOR_STATUS data. This ensures that the
+    alternate mode's active state is synchronized with the current mode the
+    connector is operating in.
+    
+    Signed-off-by: Andrei Kuchynski <akuchynski@chromium.org>
+    Reviewed-by: Heikki Krogerus <heikki.krogerus@linux.intel.com>
+    Link: https://patch.msgid.link/20260206115754.828954-1-akuchynski@chromium.org
+    Signed-off-by: Greg Kroah-Hartman <gregkh@linuxfoundation.org>
+
+commit ed82f35b926b2e505c14b7006473614b8f58b4f4
+Author: Jens Axboe <axboe@kernel.dk>
+Date:   Thu Jan 8 10:18:31 2026 -0700
+
+    io_uring: allow registration of per-task restrictions
+    
+    Currently io_uring supports restricting operations on a per-ring basis.
+    To use those, the ring must be setup in a disabled state by setting
+    IORING_SETUP_R_DISABLED. Then restrictions can be set for the ring, and
+    the ring can then be enabled.
+    
+    This commit adds support for IORING_REGISTER_RESTRICTIONS with ring_fd
+    == -1, like the other "blind" register opcodes which work on the task
+    rather than a specific ring. This allows registration of the same kind
+    of restrictions as can been done on a specific ring, but with the task
+    itself. Once done, any ring created will inherit these restrictions.
+    
+    If a restriction filter is registered with a task, then it's inherited
+    on fork for its children. Children may only further restrict operations,
+    not extend them.
+    
+    Inheriting restrictions include both the classic
+    IORING_REGISTER_RESTRICTIONS based restrictions, as well as the BPF
+    filters that have been registered with the task via
+    IORING_REGISTER_BPF_FILTER.
+    
+    Signed-off-by: Jens Axboe <axboe@kernel.dk>
+
+commit 9fd99788f3e5a129908c242bb29946077ca46611
+Author: Jens Axboe <axboe@kernel.dk>
+Date:   Fri Jan 16 15:28:58 2026 -0700
+
+    io_uring: add task fork hook
+    
+    Called when copy_process() is called to copy state to a new child.
+    Right now this is just a stub, but will be used shortly to properly
+    handle fork'ing of task based io_uring restrictions.
+    
+    Reviewed-by: Christian Brauner (Microsoft) <brauner@kernel.org>
+    Signed-off-by: Jens Axboe <axboe@kernel.dk>
+
+commit 6c7860aa28b81b7e909b8d2072ed76fa22db6eda
+Author: Dan Carpenter <error27@gmail.com>
+Date:   Fri Feb 6 16:38:54 2026 +0300
+
+    mtd: spi-nor: hisi-sfc: fix refcounting bug in hisi_spi_nor_register_all()
+    
+    This was converted to a _scoped() loop but this of_node_put() was
+    accidentally left behind which is a double free.
+    
+    Fixes: aa8cb72c2018 ("mtd: spi-nor: hisi-sfc: Simplify with scoped for each OF child loop")
+    Signed-off-by: Dan Carpenter <dan.carpenter@linaro.org>
+    Reviewed-by: Pratyush Yadav <pratyush@kernel.org>
+    Signed-off-by: Miquel Raynal <miquel.raynal@bootlin.com>
+
+commit d844152d85cfcc7d2ef9430a25882604c12da279
+Author: Alex Shi <alexs@kernel.org>
+Date:   Thu Feb 5 21:39:59 2026 +0800
+
+    sparc: remove unused variable strtab
+    
+    The commit 1b35a57b1c178 ("sparc32: Kill off software 32-bit multiply/divide
+     routines") removed the last usage of strtab in funtion module_frob_arch_sections
+    Therefore, it can be removed now.
+    
+    Reported-by: kernel test robot <lkp@intel.com>
+    Cc: sparclinux@vger.kernel.org
+    Cc: David S. Miller <davem@davemloft.net>
+    Cc: Andreas Larsson <andreas@gaisler.com>
+    Signed-off-by: Alex Shi <alexs@kernel.org>
+    Reviewed-by: Andreas Larsson <andreas@gaisler.com>
+    Signed-off-by: Andreas Larsson <andreas@gaisler.com>
+
+commit 9796ba918e58f170df5cff337be316a2f7cf1e58
+Author: Alex Shi <alexs@kernel.org>
+Date:   Thu Feb 5 21:39:07 2026 +0800
+
+    sparc64: fix unused variable warning
+    
+       arch/sparc/mm/init_64.c: In function 'arch_hugetlb_valid_size':
+       arch/sparc/mm/init_64.c:361:24: warning: variable 'hv_pgsz_idx'
+         set but not used [-Wunused-but-set-variable]
+         361 |         unsigned short hv_pgsz_idx;
+             |                        ^~~~~~~~~~~
+    
+    Reported-by: kernel test robot <lkp@intel.com>
+    Cc: sparclinux@vger.kernel.org
+    CC: Nitin Gupta <nitin.m.gupta@oracle.com>
+    Cc: Andreas Larsson <andreas@gaisler.com>
+    Cc: David S. Miller <davem@davemloft.net>
     Signed-off-by: Alex Shi <alexs@kernel.org>
     Reviewed-by: Andreas Larsson <andreas@gaisler.com>
     Signed-off-by: Andreas Larsson <andreas@gaisler.com>
@@ -2254174,589 +2254808,3 @@ Date:   Tue Dec 10 01:16:56 2024 +0100
 
     platform/x86: acer-wmi: Implement proper hwmon support
     
-    After looking at the ACPI AML code, it seems that the command 0x0000
-    used with ACER_WMID_GET_GAMING_SYS_INFO_METHODID returns a bitmap of
-    all supported sensor indices available through the 0x0001 command.
-    
-    Those sensor indices seem to include both temperature and fan speed
-    sensors, with only the fan speed sensors being currently supported.
-    
-    Use the output of this new command to implement reliable sensor
-    detection. This fixes detection of fans which do not spin during
-    probe, as fans are currently being ignored if their speed is 0.
-    
-    Also add support for the new temperature sensor ids.
-    
-    Tested-by: Rayan Margham <rayanmargham4@gmail.com>
-    Signed-off-by: Armin Wolf <W_Armin@gmx.de>
-    Link: https://lore.kernel.org/r/20241210001657.3362-5-W_Armin@gmx.de
-    Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
-    Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
-
-commit a11d8b37942d3c12a8a5f8ae30cbdeb069e5d819
-Author: Armin Wolf <W_Armin@gmx.de>
-Date:   Tue Dec 10 01:16:55 2024 +0100
-
-    platform/x86: acer-wmi: Improve error handling when reading gaming system information
-    
-    If a call to ACER_WMID_GET_GAMING_SYS_INFO_METHODID fails, the lower
-    8 bits will be non-zero. Introduce a helper function to check this and
-    use it when reading gaming system information.
-    
-    Tested-by: Rayan Margham <rayanmargham4@gmail.com>
-    Signed-off-by: Armin Wolf <W_Armin@gmx.de>
-    Reviewed-by: Kurt Borja <kuurtb@gmail.com>
-    Link: https://lore.kernel.org/r/20241210001657.3362-4-W_Armin@gmx.de
-    Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
-    Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
-
-commit 287b3240fc8a06a14923019a6b3e697c6e693c93
-Author: Armin Wolf <W_Armin@gmx.de>
-Date:   Tue Dec 10 01:16:54 2024 +0100
-
-    platform/x86: acer-wmi: Rename ACER_CAP_FAN_SPEED_READ
-    
-    Rename ACER_CAP_FAN_SPEED_READ to ACER_CAP_HWMON to prepare for
-    upcoming changes in the hwmon handling code.
-    
-    Tested-by: Rayan Margham <rayanmargham4@gmail.com>
-    Signed-off-by: Armin Wolf <W_Armin@gmx.de>
-    Reviewed-by: Kurt Borja <kuurtb@gmail.com>
-    Link: https://lore.kernel.org/r/20241210001657.3362-3-W_Armin@gmx.de
-    Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
-    Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
-
-commit 9741f9aa13f6dc3ff24e1d006b2ced5f460e6b6f
-Author: Armin Wolf <W_Armin@gmx.de>
-Date:   Tue Dec 10 01:16:53 2024 +0100
-
-    platform/x86: acer-wmi: Add support for Acer PH14-51
-    
-    Add the Acer Predator PT14-51 to acer_quirks to provide support
-    for the turbo button and predator_v4 hwmon interface.
-    
-    Reported-by: Rayan Margham <rayanmargham4@gmail.com>
-    Closes: https://lore.kernel.org/platform-driver-x86/CACzB==6tUsCnr5musVMz-EymjTUCJfNtKzhMFYqMRU_h=kydXA@mail.gmail.com
-    Tested-by: Rayan Margham <rayanmargham4@gmail.com>
-    Signed-off-by: Armin Wolf <W_Armin@gmx.de>
-    Reviewed-by: Kurt Borja <kuurtb@gmail.com>
-    Link: https://lore.kernel.org/r/20241210001657.3362-2-W_Armin@gmx.de
-    Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
-    Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
-
-commit 51a00be6a0994da2ba6b4ace3b7a0d9373b4b25e
-Author: Paolo Abeni <pabeni@redhat.com>
-Date:   Fri Dec 6 16:49:14 2024 +0100
-
-    udp: fix l4 hash after reconnect
-    
-    After the blamed commit below, udp_rehash() is supposed to be called
-    with both local and remote addresses set.
-    
-    Currently that is already the case for IPv6 sockets, but for IPv4 the
-    destination address is updated after rehashing.
-    
-    Address the issue moving the destination address and port initialization
-    before rehashing.
-    
-    Fixes: 1b29a730ef8b ("ipv6/udp: Add 4-tuple hash for connected socket")
-    Reviewed-by: Eric Dumazet <edumazet@google.com>
-    Link: https://patch.msgid.link/4761e466ab9f7542c68cdc95f248987d127044d2.1733499715.git.pabeni@redhat.com
-    Signed-off-by: Paolo Abeni <pabeni@redhat.com>
-
-commit 360c400d0f568636c1b98d1d5f9f49aa3d420c70
-Author: Shin'ichiro Kawasaki <shinichiro.kawasaki@wdc.com>
-Date:   Thu Nov 28 09:28:36 2024 +0900
-
-    p2sb: Do not scan and remove the P2SB device when it is unhidden
-    
-    When drivers access P2SB device resources, it calls p2sb_bar(). Before
-    the commit 5913320eb0b3 ("platform/x86: p2sb: Allow p2sb_bar() calls
-    during PCI device probe"), p2sb_bar() obtained the resources and then
-    called pci_stop_and_remove_bus_device() for clean up. Then the P2SB
-    device disappeared. The commit 5913320eb0b3 introduced the P2SB device
-    resource cache feature in the boot process. During the resource cache,
-    pci_stop_and_remove_bus_device() is called for the P2SB device, then the
-    P2SB device disappears regardless of whether p2sb_bar() is called or
-    not. Such P2SB device disappearance caused a confusion [1]. To avoid the
-    confusion, avoid the pci_stop_and_remove_bus_device() call when the BIOS
-    does not hide the P2SB device.
-    
-    For that purpose, cache the P2SB device resources only if the BIOS hides
-    the P2SB device. Call p2sb_scan_and_cache() only if p2sb_hidden_by_bios
-    is true. This allows removing two branches from p2sb_scan_and_cache().
-    When p2sb_bar() is called, get the resources from the cache if the P2SB
-    device is hidden. Otherwise, read the resources from the unhidden P2SB
-    device.
-    
-    Reported-by: Daniel Walker (danielwa) <danielwa@cisco.com>
-    Closes: https://lore.kernel.org/lkml/ZzTI+biIUTvFT6NC@goliath/ [1]
-    Fixes: 5913320eb0b3 ("platform/x86: p2sb: Allow p2sb_bar() calls during PCI device probe")
-    Signed-off-by: Shin'ichiro Kawasaki <shinichiro.kawasaki@wdc.com>
-    Reviewed-by: Hans de Goede <hdegoede@redhat.com>
-    Link: https://lore.kernel.org/r/20241128002836.373745-5-shinichiro.kawasaki@wdc.com
-    Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
-    Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
-
-commit 0286070c74ee48391fc07f7f617460479472d221
-Author: Shin'ichiro Kawasaki <shinichiro.kawasaki@wdc.com>
-Date:   Thu Nov 28 09:28:35 2024 +0900
-
-    p2sb: Move P2SB hide and unhide code to p2sb_scan_and_cache()
-    
-    To prepare for the following fix, move the code to hide and unhide the
-    P2SB device from p2sb_cache_resources() to p2sb_scan_and_cache().
-    
-    Signed-off-by: Shin'ichiro Kawasaki <shinichiro.kawasaki@wdc.com>
-    Reviewed-by: Hans de Goede <hdegoede@redhat.com>
-    Link: https://lore.kernel.org/r/20241128002836.373745-4-shinichiro.kawasaki@wdc.com
-    Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
-    Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
-
-commit ae3e6ebc5ab046d434c05c58a3e3f7e94441fec2
-Author: Shin'ichiro Kawasaki <shinichiro.kawasaki@wdc.com>
-Date:   Thu Nov 28 09:28:34 2024 +0900
-
-    p2sb: Introduce the global flag p2sb_hidden_by_bios
-    
-    To prepare for the following fix, introduce the global flag
-    p2sb_hidden_by_bios. Check if the BIOS hides the P2SB device and store
-    the result in the flag. This allows to refer to the check result across
-    functions.
-    
-    Signed-off-by: Shin'ichiro Kawasaki <shinichiro.kawasaki@wdc.com>
-    Reviewed-by: Hans de Goede <hdegoede@redhat.com>
-    Link: https://lore.kernel.org/r/20241128002836.373745-3-shinichiro.kawasaki@wdc.com
-    Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
-    Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
-
-commit 9244524d60ddea55f4df54c51200e8fef2032447
-Author: Shin'ichiro Kawasaki <shinichiro.kawasaki@wdc.com>
-Date:   Thu Nov 28 09:28:33 2024 +0900
-
-    p2sb: Factor out p2sb_read_from_cache()
-    
-    To prepare for the following fix, factor out the code to read the P2SB
-    resource from the cache to the new function p2sb_read_from_cache().
-    
-    Signed-off-by: Shin'ichiro Kawasaki <shinichiro.kawasaki@wdc.com>
-    Reviewed-by: Hans de Goede <hdegoede@redhat.com>
-    Link: https://lore.kernel.org/r/20241128002836.373745-2-shinichiro.kawasaki@wdc.com
-    Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
-    Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
-
-commit 54a8cada2f3d7efb4a7920807473d89c442d9c45
-Author: Kurt Borja <kuurtb@gmail.com>
-Date:   Sat Dec 7 21:30:15 2024 -0300
-
-    alienware-wmi: Adds support to Alienware m16 R1 AMD
-    
-    Adds support to Alienware m16 R1 AMD.
-    
-    Tested-by: Cihan Ozakca <cozakca@outlook.com>
-    Signed-off-by: Kurt Borja <kuurtb@gmail.com>
-    Reviewed-by: Armin Wolf <W_Armin@gmx.de>
-    Link: https://lore.kernel.org/r/20241208003013.6490-3-kuurtb@gmail.com
-    Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
-    Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
-
-commit c1043cdb019ed4d053d673e62b553a5cea1a287d
-Author: Kurt Borja <kuurtb@gmail.com>
-Date:   Sat Dec 7 21:26:55 2024 -0300
-
-    alienware-wmi: Fix X Series and G Series quirks
-    
-    Devices that are known to support the WMI thermal interface do not
-    support the legacy LED control interface. Make `.num_zones = 0` and
-    avoid calling alienware_zone_init() if that's the case.
-    
-    Fixes: 9f6c43041552 ("alienware-wmi: added platform profile support")
-    Fixes: 1c1eb70e7d23 ("alienware-wmi: extends the list of supported models")
-    Suggested-by: Armin Wolf <W_Armin@gmx.de>
-    Reviewed-by: Armin Wolf <W_Armin@gmx.de>
-    Signed-off-by: Kurt Borja <kuurtb@gmail.com>
-    Link: https://lore.kernel.org/r/20241208002652.5885-4-kuurtb@gmail.com
-    Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
-    Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
-
-commit 7675361ff9a1d9038025c05267600d0c762c0236
-Author: John Stultz <jstultz@google.com>
-Date:   Thu Dec 5 15:59:35 2024 -0800
-
-    sched: deadline: Cleanup goto label in pick_earliest_pushable_dl_task
-    
-    Commit 8b5e770ed7c0 ("sched/deadline: Optimize pull_dl_task()")
-    added a goto label seems would be better written as a while
-    loop.
-    
-    So replace the goto with a while loop, to make it easier to read.
-    
-    Reported-by: Todd Kjos <tkjos@google.com>
-    Signed-off-by: John Stultz <jstultz@google.com>
-    Reviewed-and-tested-by: K Prateek Nayak <kprateek.nayak@amd.com>
-    Signed-off-by: Peter Zijlstra (Intel) <peterz@infradead.org>
-    Acked-by: Juri Lelli <juri.lelli@redhat.com>
-    Link: https://lore.kernel.org/r/20241206000009.1226085-1-jstultz@google.com
-
-commit 7d5265ffcd8b41da5e09066360540d6e0716e9cd
-Author: Mathieu Desnoyers <mathieu.desnoyers@efficios.com>
-Date:   Tue Nov 12 10:28:26 2024 -0500
-
-    rseq: Validate read-only fields under DEBUG_RSEQ config
-    
-    The rseq uapi requires cooperation between users of the rseq fields
-    to ensure that all libraries and applications using rseq within a
-    process do not interfere with each other.
-    
-    This is especially important for fields which are meant to be read-only
-    from user-space, as documented in uapi/linux/rseq.h:
-    
-      - cpu_id_start,
-      - cpu_id,
-      - node_id,
-      - mm_cid.
-    
-    Storing to those fields from a user-space library prevents any sharing
-    of the rseq ABI with other libraries and applications, as other users
-    are not aware that the content of those fields has been altered by a
-    third-party library.
-    
-    This is unfortunately the current behavior of tcmalloc: it purposefully
-    overlaps part of a cached value with the cpu_id_start upper bits to get
-    notified about preemption, because the kernel clears those upper bits
-    before returning to user-space. This behavior does not conform to the
-    rseq uapi header ABI.
-    
-    This prevents tcmalloc from using rseq when rseq is registered by the
-    GNU C library 2.35+. It requires tcmalloc users to disable glibc rseq
-    registration with a glibc tunable, which is a sad state of affairs.
-    
-    Considering that tcmalloc and the GNU C library are the two first
-    upstream projects using rseq, and that they are already incompatible due
-    to use of this hack, adding kernel-level validation of all read-only
-    fields content is necessary to ensure future users of rseq abide by the
-    rseq ABI requirements.
-    
-    Validate that user-space does not corrupt the read-only fields and
-    conform to the rseq uapi header ABI when the kernel is built with
-    CONFIG_DEBUG_RSEQ=y. This is done by storing a copy of the read-only
-    fields in the task_struct, and validating the prior values present in
-    user-space before updating them. If the values do not match, print
-    a warning on the console (printk_ratelimited()).
-    
-    This is a first step to identify misuses of the rseq ABI by printing
-    a warning on the console. After a giving some time to userspace to
-    correct its use of rseq, the plan is to eventually terminate offending
-    processes with SIGSEGV.
-    
-    This change is expected to produce warnings for the upstream tcmalloc
-    implementation, but tcmalloc developers mentioned they were open to
-    adapt their implementation to kernel-level change.
-    
-    Signed-off-by: Mathieu Desnoyers <mathieu.desnoyers@efficios.com>
-    Signed-off-by: Peter Zijlstra (Intel) <peterz@infradead.org>
-    Link: https://github.com/google/tcmalloc/issues/144
-
-commit 3154bddf8cf2112cf63918b8ab867efe80403208
-Merge: fac04efc5c79 be7e61127422
-Author: Paolo Bonzini <pbonzini@redhat.com>
-Date:   Tue Dec 10 08:50:55 2024 -0500
-
-    Merge tag 'kvmarm-fixes-6.13-2' of https://git.kernel.org/pub/scm/linux/kernel/git/kvmarm/kvmarm into HEAD
-    
-    KVM/arm64 fixes for 6.13, part #2
-    
-     - Fix confusion with implicitly-shifted MDCR_EL2 masks breaking
-       SPE/TRBE initialization
-    
-     - Align nested page table walker with the intended memory attribute
-       combining rules of the architecture
-    
-     - Prevent userspace from constraining the advertised ASID width,
-       avoiding horrors of guest TLBIs not matching the intended context in
-       hardware
-    
-     - Don't leak references on LPIs when insertion into the translation
-       cache fails
-
-commit c56078128c0afe92985c378478b0b0435062c8df
-Merge: 527acf5de4c0 bd4a5c8d5356
-Author: Mark Brown <broonie@kernel.org>
-Date:   Tue Dec 10 13:46:41 2024 +0000
-
-    ASoC: simple-card-utils: tidyup for Multi connection
-    
-    Merge series from Kuninori Morimoto <kuninori.morimoto.gx@renesas.com>:
-    
-    These patches tidyup simple-card-utils for Multi connection of
-    Audio Graph Card, Because of DT node parsing, it should check port
-    1st instead of endpoint. Otherwise, it can't handle DAI correctly.
-
-commit cc115abc1f9b55092c11c183ebff9ad921251609
-Author: Hans de Goede <hansg@kernel.org>
-Date:   Mon Dec 9 23:05:22 2024 +0100
-
-    platform/x86: int3472: Debug log the sensor name
-    
-    Debug log the sensor name to make it easier to figure out which INT3472
-    device is associated with which sensor.
-    
-    Signed-off-by: Hans de Goede <hdegoede@redhat.com>
-    Link: https://lore.kernel.org/r/20241209220522.25288-4-hdegoede@redhat.com
-    Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
-    Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
-
-commit 6718d42b6eb28228a554db6c8973693ad5320006
-Author: Hans de Goede <hansg@kernel.org>
-Date:   Mon Dec 9 23:05:21 2024 +0100
-
-    platform/x86: int3472: Fix skl_int3472_handle_gpio_resources() return value
-    
-    The INT3472 code never wants a copy of the ACPI resource to be added
-    to the list-head passed to acpi_dev_get_resources().
-    
-    Make skl_int3472_handle_gpio_resources() always return -errno or 1.
-    
-    Also update the inaccurate comment about the return value.
-    skl_int3472_handle_gpio_resources() was already returning 1 in the case
-    of not a GPIO resource or invalid _DSM return and not -EINVAL / -ENODEV
-    as the comment claimed.
-    
-    Signed-off-by: Hans de Goede <hdegoede@redhat.com>
-    Link: https://lore.kernel.org/r/20241209220522.25288-3-hdegoede@redhat.com
-    Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
-    Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
-
-commit 1dd0cb9cabf37fbe20f0a66e4c3972cb21240aed
-Author: Hans de Goede <hansg@kernel.org>
-Date:   Mon Dec 9 23:05:20 2024 +0100
-
-    platform/x86: int3472: Make "pin number mismatch" message a debug message
-    
-    It seems that Windows is only using the ACPI GPIO resources and never
-    looks at the part of the _DSM return value which encodes the pin number.
-    
-    For example on a Terra Pad 1262 v2 the following messages are printend:
-    
-    int3472-discrete INT3472:01: reset \_SB.GPI0 pin number mismatch _DSM 103 resource 359
-    int3472-discrete INT3472:01: powerdown \_SB.GPI0 pin number mismatch _DSM 207 resource 335
-    int3472-discrete INT3472:02: reset \_SB.GPI0 pin number mismatch _DSM 101 resource 357
-    
-    Notice for the 2 reset pins that the _DSM value is off by 256, this is
-    caused by there only being 8 bits reserved in the _DSM return value for
-    the pin-number.
-    
-    As for the powerdown pin, testing has shown that the pin-number 335 from
-    the ACPI GPIO resource is correct and the _DSM value is bogus.
-    
-    Lower the warning about these mismatches to a debug message and only
-    look at the lower 8 bits of the GPIO resource pin numbers.
-    
-    Signed-off-by: Hans de Goede <hdegoede@redhat.com>
-    Link: https://lore.kernel.org/r/20241209220522.25288-2-hdegoede@redhat.com
-    Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
-    Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
-
-commit cd2fd6eab480dfc247b737cf7a3d6b009c4d0f1c
-Author: Hans de Goede <hansg@kernel.org>
-Date:   Mon Dec 9 23:05:19 2024 +0100
-
-    platform/x86: int3472: Check for adev == NULL
-    
-    Not all devices have an ACPI companion fwnode, so adev might be NULL. This
-    can e.g. (theoretically) happen when a user manually binds one of
-    the int3472 drivers to another i2c/platform device through sysfs.
-    
-    Add a check for adev not being set and return -ENODEV in that case to
-    avoid a possible NULL pointer deref in skl_int3472_get_acpi_buffer().
-    
-    Signed-off-by: Hans de Goede <hdegoede@redhat.com>
-    Link: https://lore.kernel.org/r/20241209220522.25288-1-hdegoede@redhat.com
-    Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
-    Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
-
-commit 8a4b913df427b8f900bcc7849cc15a7b81628d57
-Author: Jocelyn Falempe <jfalempe@redhat.com>
-Date:   Wed Dec 4 16:45:05 2024 +0100
-
-    drm/log: Add integer scaling support
-    
-    Add a module parameter, to increase the font size for HiDPI screen.
-    Even with CONFIG_FONT_TER16x32, it can still be a bit small to read.
-    In this case, adding drm_log.scale=2 to your kernel command line will
-    double the character size.
-    
-    Signed-off-by: Jocelyn Falempe <jfalempe@redhat.com>
-    Reviewed-by: Thomas Zimmermann <tzimmermann@suse.de>
-    Link: https://patchwork.freedesktop.org/patch/msgid/20241204160014.1171469-7-jfalempe@redhat.com
-
-commit cd41b4489c27058570255fe0594a33c25e4bd209
-Author: Jocelyn Falempe <jfalempe@redhat.com>
-Date:   Wed Dec 4 16:45:04 2024 +0100
-
-    drm/log: Implement suspend/resume
-    
-    Normally the console is already suspended when the graphic driver
-    suspend callback is called, but if the parameter no_console_suspend
-    is set, it might still be active.
-    So call console_stop()/console_start() in the suspend/resume
-    callbacks, to make sure it won't try to write to the framebuffer
-    while the graphic driver is suspended.
-    
-    Signed-off-by: Jocelyn Falempe <jfalempe@redhat.com>
-    Reviewed-by: John Ogness <john.ogness@linutronix.de>
-    Acked-by: Petr Mladek <pmladek@suse.com>
-    Reviewed-by: Thomas Zimmermann <tzimmermann@suse.de>
-    Link: https://patchwork.freedesktop.org/patch/msgid/20241204160014.1171469-6-jfalempe@redhat.com
-
-commit 25e2c2a3eff55683bbe77b108db2a7e389246666
-Author: Jocelyn Falempe <jfalempe@redhat.com>
-Date:   Wed Dec 4 16:45:03 2024 +0100
-
-    drm/log: Color the timestamp, to improve readability
-    
-    Color the timesamp prefix, similar to dmesg.
-    
-    Signed-off-by: Jocelyn Falempe <jfalempe@redhat.com>
-    Reviewed-by: Thomas Zimmermann <tzimmermann@suse.de>
-    Link: https://patchwork.freedesktop.org/patch/msgid/20241204160014.1171469-5-jfalempe@redhat.com
-
-commit eb30b4453e4c29bbe2ff855c08b13f332b3505aa
-Author: Jocelyn Falempe <jfalempe@redhat.com>
-Date:   Wed Dec 4 16:45:02 2024 +0100
-
-    drm/log: Do not draw if drm_master is taken
-    
-    When userspace takes drm_master, the drm_client buffer is no more
-    visible, so drm_log shouldn't waste CPU cycle to draw on it.
-    
-    Signed-off-by: Jocelyn Falempe <jfalempe@redhat.com>
-    Reviewed-by: Thomas Zimmermann <tzimmermann@suse.de>
-    Link: https://patchwork.freedesktop.org/patch/msgid/20241204160014.1171469-4-jfalempe@redhat.com
-
-commit f7b42442c4ac142ab5e261858cec48eb6c9c1567
-Author: Jocelyn Falempe <jfalempe@redhat.com>
-Date:   Wed Dec 4 16:45:01 2024 +0100
-
-    drm/log: Introduce a new boot logger to draw the kmsg on the screen
-    
-    drm_log is a simple logger that uses the drm_client API to print the
-    kmsg boot log on the screen. This is not a full replacement to fbcon,
-    as it will only print the kmsg. It will never handle user input, or a
-    terminal because this is better done in userspace.
-    
-    Design decisions:
-     * It uses the drm_client API, so it should work on all drm drivers
-       from the start.
-     * It doesn't scroll the message, that way it doesn't need to redraw
-       the whole screen for each new message.
-       It also means it doesn't have to keep drawn messages in memory, to
-       redraw them when scrolling.
-     * It uses the new non-blocking console API, so it should work well
-       with PREEMPT_RT.
-    
-    This patch also adds a Kconfig menu to select the drm client to use.
-    It can be overwritten on the kernel command line with:
-    drm_client_lib.active=log or drm_client_lib.active=fbdev
-    
-    Signed-off-by: Jocelyn Falempe <jfalempe@redhat.com>
-    Reviewed-by: John Ogness <john.ogness@linutronix.de> # console API
-    Reviewed-by: Thomas Zimmermann <tzimmermann@suse.de>
-    Link: https://patchwork.freedesktop.org/patch/msgid/20241204160014.1171469-3-jfalempe@redhat.com
-
-commit 31fa2c1ca0b239f64eaf682f1685bbbd74fc0181
-Author: Jocelyn Falempe <jfalempe@redhat.com>
-Date:   Wed Dec 4 16:45:00 2024 +0100
-
-    drm/panic: Move drawing functions to drm_draw
-    
-    Move the color conversions, blit and fill functions to drm_draw.c,
-    so that they can be re-used by drm_log.
-    drm_draw is internal to the drm subsystem, and shouldn't be used by
-    gpu drivers.
-    
-    Signed-off-by: Jocelyn Falempe <jfalempe@redhat.com>
-    Reviewed-by: Thomas Zimmermann <tzimmermann@suse.de>
-    Link: https://patchwork.freedesktop.org/patch/msgid/20241204160014.1171469-2-jfalempe@redhat.com
-
-commit f3479920605644e273768d316aa49119ec629acc
-Author: Hans de Goede <hansg@kernel.org>
-Date:   Wed Dec 4 15:38:07 2024 +0100
-
-    platform/x86: intel: int0002_vgpio: Make the irqchip immutable
-    
-    Commit 6c846d026d49 ("gpio: Don't fiddle with irqchips marked as
-    immutable") added a warning to indicate if the gpiolib is altering the
-    internals of irqchips:
-    
-    gpio gpiochip4: (INT0002 Virtual GPIO): not an immutable chip, please consider fixing it!
-    
-    Fix this by making the irqchip in the int0002_vgpio driver immutable.
-    
-    Signed-off-by: Hans de Goede <hdegoede@redhat.com>
-    Reviewed-by: Andy Shevchenko <andy@kernel.org>
-    Link: https://lore.kernel.org/r/20241204143807.32966-1-hdegoede@redhat.com
-    Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
-    Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
-
-commit 93e3c990fcd90e578fd23b572a6c89020c7a453e
-Author: Janaki Ramaiah Thota <quic_janathot@quicinc.com>
-Date:   Mon Dec 9 16:04:55 2024 +0530
-
-    power: sequencing: qcom-wcn: add support for the WCN6750 PMU
-    
-    Enable support for controlling the power-up sequence of the PMU inside
-    the WCN6750 model.
-    
-    Signed-off-by: Janaki Ramaiah Thota <quic_janathot@quicinc.com>
-    Link: https://lore.kernel.org/r/20241209103455.9675-5-quic_janathot@quicinc.com
-    Signed-off-by: Bartosz Golaszewski <bartosz.golaszewski@linaro.org>
-
-commit c78dd25138d104f94ddeab5248a5efe4504f205e
-Author: Hans de Goede <hansg@kernel.org>
-Date:   Wed Dec 4 20:34:42 2024 +0100
-
-    platform/x86: x86-android-tablets: Add Vexia EDU ATLA 10 EC battery driver
-    
-    The Vexia EDU ATLA 10 tablet has an embedded controller instead of
-    giving the os direct access to the charger + fuel-gauge ICs as is normal
-    on tablets designed for Android.
-    
-    There is ACPI Battery device in the DSDT using the EC which should work
-    except that it expects the I2C controller to be enumerated as an ACPI
-    device and the tablet's BIOS enumerates all LPSS devices as PCI devices
-    (and changing the LPSS BIOS settings from PCI -> ACPI does not work).
-    
-    Add a power_supply class driver for the Atla 10 EC to expert battery info
-    to userspace. This is made part of the x86-android-tablets directory and
-    Kconfig option because the i2c_client it binds to is instantiated by
-    the x86-android-tablets kmod.
-    
-    Reviewed-by: Andy Shevchenko <andy@kernel.org>
-    Signed-off-by: Hans de Goede <hdegoede@redhat.com>
-    Link: https://lore.kernel.org/r/20241204193442.65374-3-hdegoede@redhat.com
-    Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
-    Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
-
-commit 0130ec83c5535b034a96284eb9f31b3b5373d207
-Author: Hans de Goede <hansg@kernel.org>
-Date:   Wed Dec 4 20:34:41 2024 +0100
-
-    platform/x86/intel: bytcrc_pwrsrc: Optionally register a power_supply dev
-    
-    On some Android tablets with Crystal Cove PMIC the DSDT lacks an ACPI AC
-    device to indicate whether a charger is plugged in or not.
-    
-    Add support for registering a "crystal_cove_pwrsrc" power_supply class
-    device to indicate charger online status. This is made conditional on
-    a "linux,register-pwrsrc-power_supply" boolean device-property to avoid
-    registering a duplicate power_supply class device on devices where this
-    is already handled by an ACPI AC device.
-    
-    Note the "linux,register-pwrsrc-power_supply" property is only used on
-    x86/ACPI (non devicetree) devs and the devicetree-bindings maintainers
-    have requested properties like these to not be added to the devicetree
-    bindings, so the new property is deliberately not added to any bindings.
-    
-    Reviewed-by: Andy Shevchenko <andy@kernel.org>
-    Signed-off-by: Hans de Goede <hdegoede@redhat.com>

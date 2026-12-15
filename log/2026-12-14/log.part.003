@@ -1,3 +1,635 @@
+    and 0xc008000007f20000. From objdump, text section is:
+        text 0010f7bc  0000000000000000 0000000000000000 000000a0 2**4
+    
+    Hence perf captured ip maps to 0x112074 which is:
+    ( ip - start of module ) + a0
+    
+    This offset 0x112074 falls out .text section which is up to 0x10f7bc
+    In this case for module, the address 0xc008000007e11fd4 is pointing
+    to stub instructions. This address range represents the module stubs
+    which is allocated on module load and hence is not part of DSO offset.
+    
+    To address this issue in "object code reading", skip the sample if
+    address falls out of text section and is within the module end.
+    Use the "text_end" member of "struct dso" to do this check.
+    
+    To address this issue in "perf report", exploring an option of
+    having stubs range as part of the /proc/kallsyms, so that perf
+    report can resolve addresses in stubs range
+    
+    However this patch uses text_end to skip the stub range for
+    Object code reading testcase.
+    
+    Reported-by: Disha Goel <disgoel@linux.ibm.com>
+    Signed-off-by: Athira Rajeev <atrajeev@linux.vnet.ibm.com>
+    Tested-by: Disha Goel<disgoel@linux.ibm.com>
+    Reviewed-by: Adrian Hunter <adrian.hunter@intel.com>
+    Reviewed-by: Kajol Jain <kjain@linux.ibm.com>
+    Cc: maddy@linux.ibm.com
+    Cc: disgoel@linux.vnet.ibm.com
+    Cc: linuxppc-dev@lists.ozlabs.org
+    Link: https://lore.kernel.org/r/20230928075213.84392-3-atrajeev@linux.vnet.ibm.com
+    Signed-off-by: Namhyung Kim <namhyung@kernel.org>
+
+commit 6be5d82862ee9b4e517dcfdfb064c2d671dbd45a
+Author: Athira Rajeev <atrajeev@linux.vnet.ibm.com>
+Date:   Thu Sep 28 13:22:12 2023 +0530
+
+    tools/perf: Add "is_kmod" to struct dso to check if it is kernel module
+    
+    Update "struct dso" to include new member "is_kmod".
+    This new field will determine if the file is a kernel
+    module or not.
+    
+    To resolve the address from a sample, perf looks at the
+    DSO maps. In case of address from a kernel module, there
+    were some address found to be not resolved. This was
+    observed while running perf test for "Object code reading".
+    Though the ip falls beteen the start address of the loaded
+    module (perf map->start ) and end address ( perf map->end),
+    it was unresolved.
+    
+    This was happening because in some cases for kernel
+    modules, address from sample points to stub instructions.
+    To identify if the DSO is a kernel module, the new field
+    "is_kmod" is added to "struct dso".
+    
+    Reported-by: Disha Goel <disgoel@linux.ibm.com>
+    Signed-off-by: Athira Rajeev <atrajeev@linux.vnet.ibm.com>
+    Acked-by: Namhyung Kim <namhyung@kernel.org>
+    Cc: kjain@linux.ibm.com
+    Cc: maddy@linux.ibm.com
+    Cc: disgoel@linux.vnet.ibm.com
+    Cc: linuxppc-dev@lists.ozlabs.org
+    Link: https://lore.kernel.org/r/20230928075213.84392-2-atrajeev@linux.vnet.ibm.com
+    Signed-off-by: Namhyung Kim <namhyung@kernel.org>
+
+commit 26a5262d30e1452071bcfe86725f2fe4e164db04
+Author: Athira Rajeev <atrajeev@linux.vnet.ibm.com>
+Date:   Thu Sep 28 13:22:11 2023 +0530
+
+    tools/perf: Add text_end to "struct dso" to save .text section size
+    
+    Update "struct dso" to include new member "text_end".
+    This new field will represent the offset for end of text
+    section for a dso. For elf, this value is derived as:
+    sh_size (Size of section in byes) + sh_offset (Section file
+    offst) of the elf header for text.
+    
+    For bfd, this value is derived as:
+    1. For PE file,
+    section->size + ( section->vma - dso->text_offset)
+    2. Other cases:
+    section->filepos (file position) + section->size (size of
+    section)
+    
+    To resolve the address from a sample, perf looks at the
+    DSO maps. In case of address from a kernel module, there
+    were some address found to be not resolved. This was
+    observed while running perf test for "Object code reading".
+    Though the ip falls beteen the start address of the loaded
+    module (perf map->start ) and end address ( perf map->end),
+    it was unresolved.
+    
+    Example:
+    
+        Reading object code for memory address: 0xc008000007f0142c
+        File is: /lib/modules/6.5.0-rc3+/kernel/fs/xfs/xfs.ko
+        On file address is: 0x1114cc
+        Objdump command is: objdump -z -d --start-address=0x11142c --stop-address=0x1114ac /lib/modules/6.5.0-rc3+/kernel/fs/xfs/xfs.ko
+        objdump read too few bytes: 128
+        test child finished with -1
+    
+    Here, module is loaded at:
+        # cat /proc/modules | grep xfs
+        xfs 2228224 3 - Live 0xc008000007d00000
+    
+    From objdump for xfs module, text section is:
+        text 0010f7bc  0000000000000000 0000000000000000 000000a0 2**4
+    
+    Here the offset for 0xc008000007f0142c ie  0x112074 falls out
+    .text section which is up to 0x10f7bc.
+    
+    In this case for module, the address 0xc008000007e11fd4 is pointing
+    to stub instructions. This address range represents the module stubs
+    which is allocated on module load and hence is not part of DSO offset.
+    
+    To identify such  address, which falls out of text
+    section and within module end, added the new field "text_end" to
+    "struct dso".
+    
+    Reported-by: Disha Goel <disgoel@linux.ibm.com>
+    Signed-off-by: Athira Rajeev <atrajeev@linux.vnet.ibm.com>
+    Reviewed-by: Adrian Hunter <adrian.hunter@intel.com>
+    Reviewed-by: Kajol Jain <kjain@linux.ibm.com>
+    Acked-by: Namhyung Kim <namhyung@kernel.org>
+    Cc: maddy@linux.ibm.com
+    Cc: disgoel@linux.vnet.ibm.com
+    Cc: linuxppc-dev@lists.ozlabs.org
+    Link: https://lore.kernel.org/r/20230928075213.84392-1-atrajeev@linux.vnet.ibm.com
+    Signed-off-by: Namhyung Kim <namhyung@kernel.org>
+
+commit 0ddce121b038c553d6ec103f3b9fc399f99945e9
+Author: Ian Rogers <irogers@google.com>
+Date:   Fri Sep 29 23:02:06 2023 -0700
+
+    perf test: Avoid system wide when not privileged
+    
+    Switch the test program to sleep that makes more sense for system wide
+    events. Only enable system wide when root or not paranoid. This avoids
+    failures under some testing conditions like ARM cloud.
+    
+    Signed-off-by: Ian Rogers <irogers@google.com>
+    Acked-by: Namhyung Kim <namhyung@kernel.org>
+    Link: https://lore.kernel.org/r/20230930060206.2353141-1-irogers@google.com
+    Signed-off-by: Namhyung Kim <namhyung@kernel.org>
+
+commit be7a4caa7c45bd4b0a39cdb260905b52a87c8688
+Author: Kuan-Wei Chiu <visitorckw@gmail.com>
+Date:   Sat Sep 30 15:27:19 2023 +0800
+
+    perf hisi-ptt: Fix memory leak in lseek failure handling
+    
+    In the previous code, there was a memory leak issue where the previously
+    allocated memory was not freed upon a failed lseek operation. This patch
+    addresses the problem by releasing the old memory before returning -errno
+    in case of a lseek failure. This ensures that memory is properly managed
+    and avoids potential memory leaks.
+    
+    Signed-off-by: Kuan-Wei Chiu <visitorckw@gmail.com>
+    Acked-by: Namhyung Kim <namhyung@kernel.org>
+    Cc: yangyicong@hisilicon.com
+    Cc: jonathan.cameron@huawei.com
+    Link: https://lore.kernel.org/r/20230930072719.1267784-1-visitorckw@gmail.com
+    Signed-off-by: Namhyung Kim <namhyung@kernel.org>
+
+commit 33b235a6e6ebe0f05f3586a71e8d281d00f71e2e
+Author: Namjae Jeon <linkinjeon@kernel.org>
+Date:   Thu Oct 5 11:22:03 2023 +0900
+
+    ksmbd: fix race condition between tree conn lookup and disconnect
+    
+    if thread A in smb2_write is using work-tcon, other thread B use
+    smb2_tree_disconnect free the tcon, then thread A will use free'd tcon.
+    
+                                Time
+                                 +
+     Thread A                    | Thread A
+     smb2_write                  | smb2_tree_disconnect
+                                 |
+                                 |
+                                 |   kfree(tree_conn)
+                                 |
+      // UAF!                    |
+      work->tcon->share_conf     |
+                                 +
+    
+    This patch add state, reference count and lock for tree conn to fix race
+    condition issue.
+    
+    Reported-by: luosili <rootlab@huawei.com>
+    Signed-off-by: Namjae Jeon <linkinjeon@kernel.org>
+    Signed-off-by: Steve French <stfrench@microsoft.com>
+
+commit b206011bf05069797df1f4c5ce639398728978e2
+Author: Samson Tam <samson.tam@amd.com>
+Date:   Mon Sep 18 18:43:13 2023 -0400
+
+    drm/amd/display: apply edge-case DISPCLK WDIVIDER changes to master OTG pipes only
+    
+    [Why]
+    The edge-case DISPCLK WDIVIDER changes call stream_enc functions.
+    But with MPC pipes, downstream pipes have null stream_enc and will
+     cause crash.
+    
+    [How]
+    Only call stream_enc functions for pipes that are OTG master.
+    
+    Reviewed-by: Alvin Lee <alvin.lee2@amd.com>
+    Cc: Mario Limonciello <mario.limonciello@amd.com>
+    Cc: Alex Deucher <alexander.deucher@amd.com>
+    Cc: stable@vger.kernel.org
+    Acked-by: Aurabindo Pillai <aurabindo.pillai@amd.com>
+    Signed-off-by: Samson Tam <samson.tam@amd.com>
+    Tested-by: Daniel Wheeler <daniel.wheeler@amd.com>
+    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
+
+commit 134b8c5d8674e7cde380f82e9aedfd46dcdd16f7
+Author: Mario Limonciello <mario.limonciello@amd.com>
+Date:   Tue Sep 26 17:59:53 2023 -0500
+
+    drm/amd: Fix detection of _PR3 on the PCIe root port
+    
+    On some systems with Navi3x dGPU will attempt to use BACO for runtime
+    PM but fails to resume properly.  This is because on these systems
+    the root port goes into D3cold which is incompatible with BACO.
+    
+    This happens because in this case dGPU is connected to a bridge between
+    root port which causes BOCO detection logic to fail.  Fix the intent of
+    the logic by looking at root port, not the immediate upstream bridge for
+    _PR3.
+    
+    Cc: stable@vger.kernel.org
+    Suggested-by: Jun Ma <Jun.Ma2@amd.com>
+    Tested-by: David Perry <David.Perry@amd.com>
+    Fixes: b10c1c5b3a4e ("drm/amdgpu: add check for ACPI power resources")
+    Signed-off-by: Mario Limonciello <mario.limonciello@amd.com>
+    Reviewed-by: Alex Deucher <alexander.deucher@amd.com>
+    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
+
+commit 2a1fe39a5be785e962e387146aed34fa9a829f3f
+Author: Mario Limonciello <mario.limonciello@amd.com>
+Date:   Tue Sep 26 21:07:43 2023 -0500
+
+    drm/amd: Fix logic error in sienna_cichlid_update_pcie_parameters()
+    
+    While aligning SMU11 with SMU13 implementation an assumption was made that
+    `dpm_context->dpm_tables.pcie_table` was populated in dpm table initialization
+    like in SMU13 but it isn't.
+    
+    So restore some of the original logic and instead just check for
+    amdgpu_device_pcie_dynamic_switching_supported() to decide whether to hardcode
+    values; erring on the side of performance.
+    
+    Cc: stable@vger.kernel.org # 6.1+
+    Reported-and-tested-by: Umio Yasuno <coelacanth_dream@protonmail.com>
+    Closes: https://gitlab.freedesktop.org/drm/amd/-/issues/1447#note_2101382
+    Fixes: e701156ccc6c ("drm/amd: Align SMU11 SMU_MSG_OverridePcieParameters implementation with SMU13")
+    Signed-off-by: Mario Limonciello <mario.limonciello@amd.com>
+    Reviewed-by: Alex Deucher <alexander.deucher@amd.com>
+    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
+
+commit 5d061675b7538e25d060d13310880c01160207c4
+Author: Luben Tuikov <luben.tuikov@amd.com>
+Date:   Fri Sep 22 17:21:21 2023 -0400
+
+    drm/amdgpu: Fix a memory leak
+    
+    Fix a memory leak in amdgpu_fru_get_product_info().
+    
+    Cc: Alex Deucher <Alexander.Deucher@amd.com>
+    Reported-by: Yang Wang <kevinyang.wang@amd.com>
+    Fixes: 0dbf2c562625 ("drm/amdgpu: Interpret IPMI data for product information (v2)")
+    Signed-off-by: Luben Tuikov <luben.tuikov@amd.com>
+    Reviewed-by: Alex Deucher <Alexander.Deucher@amd.com>
+    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
+
+commit 4953856f280b2b606089a72a93a1e9212a3adaca
+Author: Kenneth Feng <kenneth.feng@amd.com>
+Date:   Fri Aug 11 12:25:26 2023 +0800
+
+    drm/amd/pm: add unique_id for gc 11.0.3
+    
+    add unique_id for gc 11.0.3
+    
+    Signed-off-by: Kenneth Feng <kenneth.feng@amd.com>
+    Reviewed-by: Feifei Xu <Feifei.Xu@amd.com>
+    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
+
+commit 75ac9a3dd65f7eab4d12b0a0f744234b5300a491
+Author: Namjae Jeon <linkinjeon@kernel.org>
+Date:   Wed Oct 4 18:31:03 2023 +0900
+
+    ksmbd: fix race condition from parallel smb2 lock requests
+    
+    There is a race condition issue between parallel smb2 lock request.
+    
+                                                Time
+                                                 +
+    Thread A                                     | Thread A
+    smb2_lock                                    | smb2_lock
+                                                 |
+     insert smb_lock to lock_list                |
+     spin_unlock(&work->conn->llist_lock)        |
+                                                 |
+                                                 |   spin_lock(&conn->llist_lock);
+                                                 |   kfree(cmp_lock);
+                                                 |
+     // UAF!                                     |
+     list_add(&smb_lock->llist, &rollback_list)  +
+    
+    This patch swaps the line for adding the smb lock to the rollback list and
+    adding the lock list of connection to fix the race issue.
+    
+    Reported-by: luosili <rootlab@huawei.com>
+    Signed-off-by: Namjae Jeon <linkinjeon@kernel.org>
+    Signed-off-by: Steve French <stfrench@microsoft.com>
+
+commit 7ca9da7d873ee8024e9548d3366101c2b6843eab
+Author: Namjae Jeon <linkinjeon@kernel.org>
+Date:   Wed Oct 4 18:30:14 2023 +0900
+
+    ksmbd: fix race condition from parallel smb2 logoff requests
+    
+    If parallel smb2 logoff requests come in before closing door, running
+    request count becomes more than 1 even though connection status is set to
+    KSMBD_SESS_NEED_RECONNECT. It can't get condition true, and sleep forever.
+    This patch fix race condition problem by returning error if connection
+    status was already set to KSMBD_SESS_NEED_RECONNECT.
+    
+    Reported-by: luosili <rootlab@huawei.com>
+    Signed-off-by: Namjae Jeon <linkinjeon@kernel.org>
+    Signed-off-by: Steve French <stfrench@microsoft.com>
+
+commit c69813471a1ec081a0b9bf0c6bd7e8afd818afce
+Author: luosili <rootlab@huawei.com>
+Date:   Wed Oct 4 18:29:36 2023 +0900
+
+    ksmbd: fix uaf in smb20_oplock_break_ack
+    
+    drop reference after use opinfo.
+    
+    Signed-off-by: luosili <rootlab@huawei.com>
+    Signed-off-by: Namjae Jeon <linkinjeon@kernel.org>
+    Signed-off-by: Steve French <stfrench@microsoft.com>
+
+commit 5a7ee91d1154f35418367a6eaae74046fd06ed89
+Author: Namjae Jeon <linkinjeon@kernel.org>
+Date:   Wed Oct 4 18:28:39 2023 +0900
+
+    ksmbd: fix race condition with fp
+    
+    fp can used in each command. If smb2_close command is coming at the
+    same time, UAF issue can happen by race condition.
+    
+                               Time
+                                +
+    Thread A                    | Thread B1 B2 .... B5
+    smb2_open                   | smb2_close
+                                |
+     __open_id                  |
+       insert fp to file_table  |
+                                |
+                                |   atomic_dec_and_test(&fp->refcount)
+                                |   if fp->refcount == 0, free fp by kfree.
+     // UAF!                    |
+     use fp                     |
+                                +
+    This patch add f_state not to use freed fp is used and not to free fp in
+    use.
+    
+    Reported-by: luosili <rootlab@huawei.com>
+    Signed-off-by: Namjae Jeon <linkinjeon@kernel.org>
+    Signed-off-by: Steve French <stfrench@microsoft.com>
+
+commit 53ff5cf89142b978b1a5ca8dc4d4425e6a09745f
+Author: Namjae Jeon <linkinjeon@kernel.org>
+Date:   Wed Oct 4 18:25:01 2023 +0900
+
+    ksmbd: fix race condition between session lookup and expire
+    
+     Thread A                        +  Thread B
+     ksmbd_session_lookup            |  smb2_sess_setup
+       sess = xa_load                |
+                                     |
+                                     |    xa_erase(&conn->sessions, sess->id);
+                                     |
+                                     |    ksmbd_session_destroy(sess) --> kfree(sess)
+                                     |
+       // UAF!                       |
+       sess->last_active = jiffies   |
+                                     +
+    
+    This patch add rwsem to fix race condition between ksmbd_session_lookup
+    and ksmbd_expire_session.
+    
+    Reported-by: luosili <rootlab@huawei.com>
+    Signed-off-by: Namjae Jeon <linkinjeon@kernel.org>
+    Signed-off-by: Steve French <stfrench@microsoft.com>
+
+commit 3006adf3be79cde4d14b1800b963b82b6e5572e0
+Merge: ba7d997a2a29 81ec384b80ff
+Author: Linus Torvalds <torvalds@linux-foundation.org>
+Date:   Wed Oct 4 18:19:55 2023 -0700
+
+    Merge tag 'rtla-v6.6-fixes' of git://git.kernel.org/pub/scm/linux/kernel/git/bristot/linux
+    
+    Pull rtla fixes from Daniel Bristot de Oliveira:
+     "rtla (Real-Time Linux Analysis) tool fixes.
+    
+      Timerlat auto-analysis:
+    
+       - Timerlat is reporting thread interference time without thread noise
+         events occurrence. It was caused because the thread interference
+         variable was not reset after the analysis of a timerlat activation
+         that did not hit the threshold.
+    
+       - The IRQ handler delay is estimated from the delta of the IRQ
+         latency reported by timerlat, and the timestamp from IRQ handler
+         start event. If the delta is near-zero, the drift from the external
+         clock and the trace event and/or the overhead can cause the value
+         to be negative. If the value is negative, print a zero-delay.
+    
+       - IRQ handlers happening after the timerlat thread event but before
+         the stop tracing were being reported as IRQ that happened before
+         the *current* IRQ occurrence. Ignore Previous IRQ noise in this
+         condition because they are valid only for the *next* timerlat
+         activation.
+    
+      Timerlat user-space:
+    
+       - Timerlat is stopping all user-space thread if a CPU becomes
+         offline. Do not stop the entire tool if a CPU is/become offline,
+         but only the thread of the unavailable CPU. Stop the tool only, if
+         all threads leave because the CPUs become/are offline.
+    
+      man-pages:
+    
+       - Fix command line example in timerlat hist man page"
+    
+    * tag 'rtla-v6.6-fixes' of git://git.kernel.org/pub/scm/linux/kernel/git/bristot/linux:
+      rtla: fix a example in rtla-timerlat-hist.rst
+      rtla/timerlat: Do not stop user-space if a cpu is offline
+      rtla/timerlat_aa: Fix previous IRQ delay for IRQs that happens after thread sample
+      rtla/timerlat_aa: Fix negative IRQ delay
+      rtla/timerlat_aa: Zero thread sum after every sample analysis
+
+commit 93e7eca853ca0087b129433630ddd89288d2b8b4
+Merge: d86e5fbd4c96 e2ca31cee909
+Author: Jakub Kicinski <kuba@kernel.org>
+Date:   Wed Oct 4 17:33:56 2023 -0700
+
+    Merge branch 'ynl-makefile-cleanup'
+    
+    Jakub Kicinski says:
+    
+    ====================
+    ynl Makefile cleanup
+    
+    While catching up on recent changes I noticed unexpected
+    changes to Makefiles in YNL. Indeed they were not working
+    as intended but the fixes put in place were not what I had
+    in mind :)
+    ====================
+    
+    Link: https://lore.kernel.org/r/20231003153416.2479808-1-kuba@kernel.org
+    Signed-off-by: Jakub Kicinski <kuba@kernel.org>
+
+commit e2ca31cee9095244885f2cd0df602a5eef11c826
+Author: Jakub Kicinski <kuba@kernel.org>
+Date:   Tue Oct 3 08:34:16 2023 -0700
+
+    tools: ynl: use uAPI include magic for samples
+    
+    Makefile.deps provides direct includes in CFLAGS_$(obj).
+    We just need to rewrite the rules to make use of the extra
+    flags, no need to hard-include all of tools/include/uapi.
+    
+    Acked-by: Stanislav Fomichev <sdf@google.com>
+    Link: https://lore.kernel.org/r/20231003153416.2479808-4-kuba@kernel.org
+    Signed-off-by: Jakub Kicinski <kuba@kernel.org>
+
+commit a50660173c7329c5d2ce1780a0f712a7f584d378
+Author: Jakub Kicinski <kuba@kernel.org>
+Date:   Tue Oct 3 08:34:15 2023 -0700
+
+    tools: ynl: don't regen on every make
+    
+    As far as I can tell the normal Makefile dependency tracking
+    works, generated files get re-generated if the YAML was updated.
+    Let make do its job, don't force the re-generation.
+    make hardclean can be used to force regeneration.
+    
+    Acked-by: Stanislav Fomichev <sdf@google.com>
+    Link: https://lore.kernel.org/r/20231003153416.2479808-3-kuba@kernel.org
+    Signed-off-by: Jakub Kicinski <kuba@kernel.org>
+
+commit 0629f22ec130940c9c8a15fa9a4994996816d474
+Author: Jakub Kicinski <kuba@kernel.org>
+Date:   Tue Oct 3 08:34:14 2023 -0700
+
+    ynl: netdev: drop unnecessary enum-as-flags
+    
+    enum-as-flags can be used when enum declares bit positions but
+    we want to carry bitmask in an attribute. If the definition
+    is already provided as flags there's no need to indicate
+    the flag-iness of the attribute.
+    
+    Acked-by: Stanislav Fomichev <sdf@google.com>
+    Link: https://lore.kernel.org/r/20231003153416.2479808-2-kuba@kernel.org
+    Signed-off-by: Jakub Kicinski <kuba@kernel.org>
+
+commit d0f95894fda7d4f895b29c1097f92d7fee278cb2
+Author: Eric Dumazet <edumazet@kernel.org>
+Date:   Tue Oct 3 18:34:55 2023 +0000
+
+    netlink: annotate data-races around sk->sk_err
+    
+    syzbot caught another data-race in netlink when
+    setting sk->sk_err.
+    
+    Annotate all of them for good measure.
+    
+    BUG: KCSAN: data-race in netlink_recvmsg / netlink_recvmsg
+    
+    write to 0xffff8881613bb220 of 4 bytes by task 28147 on cpu 0:
+    netlink_recvmsg+0x448/0x780 net/netlink/af_netlink.c:1994
+    sock_recvmsg_nosec net/socket.c:1027 [inline]
+    sock_recvmsg net/socket.c:1049 [inline]
+    __sys_recvfrom+0x1f4/0x2e0 net/socket.c:2229
+    __do_sys_recvfrom net/socket.c:2247 [inline]
+    __se_sys_recvfrom net/socket.c:2243 [inline]
+    __x64_sys_recvfrom+0x78/0x90 net/socket.c:2243
+    do_syscall_x64 arch/x86/entry/common.c:50 [inline]
+    do_syscall_64+0x41/0xc0 arch/x86/entry/common.c:80
+    entry_SYSCALL_64_after_hwframe+0x63/0xcd
+    
+    write to 0xffff8881613bb220 of 4 bytes by task 28146 on cpu 1:
+    netlink_recvmsg+0x448/0x780 net/netlink/af_netlink.c:1994
+    sock_recvmsg_nosec net/socket.c:1027 [inline]
+    sock_recvmsg net/socket.c:1049 [inline]
+    __sys_recvfrom+0x1f4/0x2e0 net/socket.c:2229
+    __do_sys_recvfrom net/socket.c:2247 [inline]
+    __se_sys_recvfrom net/socket.c:2243 [inline]
+    __x64_sys_recvfrom+0x78/0x90 net/socket.c:2243
+    do_syscall_x64 arch/x86/entry/common.c:50 [inline]
+    do_syscall_64+0x41/0xc0 arch/x86/entry/common.c:80
+    entry_SYSCALL_64_after_hwframe+0x63/0xcd
+    
+    value changed: 0x00000000 -> 0x00000016
+    
+    Reported by Kernel Concurrency Sanitizer on:
+    CPU: 1 PID: 28146 Comm: syz-executor.0 Not tainted 6.6.0-rc3-syzkaller-00055-g9ed22ae6be81 #0
+    Hardware name: Google Google Compute Engine/Google Compute Engine, BIOS Google 09/06/2023
+    
+    Fixes: 1da177e4c3f4 ("Linux-2.6.12-rc2")
+    Signed-off-by: Eric Dumazet <edumazet@google.com>
+    Reported-by: syzbot <syzkaller@googlegroups.com>
+    Reviewed-by: Simon Horman <horms@kernel.org>
+    Link: https://lore.kernel.org/r/20231003183455.3410550-1-edumazet@google.com
+    Signed-off-by: Jakub Kicinski <kuba@kernel.org>
+
+commit d86e5fbd4c965fdda72f99ccd54a1031ea4df51d
+Author: Eric Dumazet <edumazet@kernel.org>
+Date:   Tue Oct 3 18:19:20 2023 +0000
+
+    net: skb_queue_purge_reason() optimizations
+    
+    1) Exit early if the list is empty.
+    
+    2) splice the list into a local list,
+       so that we block hard irqs only once.
+    
+    Signed-off-by: Eric Dumazet <edumazet@google.com>
+    Reviewed-by: Simon Horman <horms@kernel.org>
+    Link: https://lore.kernel.org/r/20231003181920.3280453-1-edumazet@google.com
+    Signed-off-by: Jakub Kicinski <kuba@kernel.org>
+
+commit 1f4e803cd9c9166eb8b6c8b0b8e4124f7499fc07
+Author: Xin Long <lucien.xin@gmail.com>
+Date:   Sun Oct 1 11:04:20 2023 -0400
+
+    sctp: update hb timer immediately after users change hb_interval
+    
+    Currently, when hb_interval is changed by users, it won't take effect
+    until the next expiry of hb timer. As the default value is 30s, users
+    have to wait up to 30s to wait its hb_interval update to work.
+    
+    This becomes pretty bad in containers where a much smaller value is
+    usually set on hb_interval. This patch improves it by resetting the
+    hb timer immediately once the value of hb_interval is updated by users.
+    
+    Note that we don't address the already existing 'problem' when sending
+    a heartbeat 'on demand' if one hb has just been sent(from the timer)
+    mentioned in:
+    
+      https://www.mail-archive.com/linux-kernel@vger.kernel.org/msg590224.html
+    
+    Signed-off-by: Xin Long <lucien.xin@gmail.com>
+    Reviewed-by: Simon Horman <horms@kernel.org>
+    Fixes: 1da177e4c3f4 ("Linux-2.6.12-rc2")
+    Link: https://lore.kernel.org/r/75465785f8ee5df2fb3acdca9b8fafdc18984098.1696172660.git.lucien.xin@gmail.com
+    Signed-off-by: Jakub Kicinski <kuba@kernel.org>
+
+commit 2222a78075f0c19ca18db53fd6623afb4aff602d
+Author: Xin Long <lucien.xin@gmail.com>
+Date:   Sun Oct 1 10:58:45 2023 -0400
+
+    sctp: update transport state when processing a dupcook packet
+    
+    During the 4-way handshake, the transport's state is set to ACTIVE in
+    sctp_process_init() when processing INIT_ACK chunk on client or
+    COOKIE_ECHO chunk on server.
+    
+    In the collision scenario below:
+    
+      192.168.1.2 > 192.168.1.1: sctp (1) [INIT] [init tag: 3922216408]
+        192.168.1.1 > 192.168.1.2: sctp (1) [INIT] [init tag: 144230885]
+        192.168.1.2 > 192.168.1.1: sctp (1) [INIT ACK] [init tag: 3922216408]
+        192.168.1.1 > 192.168.1.2: sctp (1) [COOKIE ECHO]
+        192.168.1.2 > 192.168.1.1: sctp (1) [COOKIE ACK]
+      192.168.1.1 > 192.168.1.2: sctp (1) [INIT ACK] [init tag: 3914796021]
+    
+    when processing COOKIE_ECHO on 192.168.1.2, as it's in COOKIE_WAIT state,
+    sctp_sf_do_dupcook_b() is called by sctp_sf_do_5_2_4_dupcook() where it
+    creates a new association and sets its transport to ACTIVE then updates
+    to the old association in sctp_assoc_update().
+    
+    However, in sctp_assoc_update(), it will skip the transport update if it
+    finds a transport with the same ipaddr already existing in the old asoc,
+    and this causes the old asoc's transport state not to move to ACTIVE
+    after the handshake.
+    
     This means if DATA retransmission happens at this moment, it won't be able
     to enter PF state because of the check 'transport->state == SCTP_ACTIVE'
     in sctp_do_8_2_transport_strike().
@@ -2269201,621 +2269833,3 @@ Date:   Mon Jul 11 09:19:27 2022 +0530
     needed even if perf subsystem is disabled.
     
     Signed-off-by: Kajol Jain <kjain@linux.ibm.com>
-    Signed-off-by: Michael Ellerman <mpe@ellerman.id.au>
-    Link: https://lore.kernel.org/r/20220711034927.213192-2-kjain@linux.ibm.com
-
-commit db5360840f09eded71009a981084ab10a93a08d8
-Author: Kajol Jain <kjain@linux.ibm.com>
-Date:   Mon Jul 11 09:19:26 2022 +0530
-
-    powerpc/kvm: Move pmu code in kvm folder to separate file for power9 and later platforms
-    
-    File book3s_hv_p9_entry.c in powerpc/kvm folder consists of functions
-    like freeze_pmu, switch_pmu_to_guest and switch_pmu_to_host which are
-    specific to Performance Monitoring Unit(PMU) for power9 and later
-    platforms.
-    
-    For better maintenance, moving pmu related code from
-    book3s_hv_p9_entry.c to a new file called book3s_hv_p9_perf.c,
-    without any logic change.
-    Also make corresponding changes in the Makefile to include
-    book3s_hv_p9_perf.c during compilation.
-    
-    Signed-off-by: Kajol Jain <kjain@linux.ibm.com>
-    Reviewed-by: Nicholas Piggin <npiggin@gmail.com>
-    Signed-off-by: Michael Ellerman <mpe@ellerman.id.au>
-    Link: https://lore.kernel.org/r/20220711034927.213192-1-kjain@linux.ibm.com
-
-commit b8c7ee79b1a37442a910b8a313045fb9aa639911
-Author: Murilo Opsfelder Araujo <muriloo@linux.ibm.com>
-Date:   Mon Jul 11 19:36:17 2022 -0300
-
-    KVM: PPC: Book3s HV: Remove unused function kvmppc_bad_interrupt
-    
-    The commit fae5c9f3664b ("KVM: PPC: Book3S HV: remove ISA v3.0 and v3.1
-    support from P7/8 path") removed the last reference to the function.
-    
-    Fixes: fae5c9f3664b ("KVM: PPC: Book3S HV: remove ISA v3.0 and v3.1 support from P7/8 path")
-    Signed-off-by: Murilo Opsfelder Araujo <muriloo@linux.ibm.com>
-    Signed-off-by: Michael Ellerman <mpe@ellerman.id.au>
-    Link: https://lore.kernel.org/r/20220711223617.63625-3-muriloo@linux.ibm.com
-
-commit 4c9da83011c455c0791b1f5e4e84d454d4f4ae3c
-Author: Murilo Opsfelder Araujo <muriloo@linux.ibm.com>
-Date:   Mon Jul 11 19:36:16 2022 -0300
-
-    KVM: PPC: Book3S HV: Remove kvmhv_p9_[set,restore]_lpcr declarations
-    
-    The commit b1b1697ae0cc ("KVM: PPC: Book3S HV: Remove support for
-    running HPT guest on RPT host without mixed mode support") removed the
-    last references to these functions.
-    
-    Fixes: b1b1697ae0cc ("KVM: PPC: Book3S HV: Remove support for running HPT guest on RPT host without mixed mode support")
-    Signed-off-by: Murilo Opsfelder Araujo <muriloo@linux.ibm.com>
-    Signed-off-by: Michael Ellerman <mpe@ellerman.id.au>
-    Link: https://lore.kernel.org/r/20220711223617.63625-2-muriloo@linux.ibm.com
-
-commit fd97e4ad6d3b0c9fce3bca8ea8e6969d9ce7423b
-Author: Ning Qiang <sohu0106@126.com>
-Date:   Wed Jul 13 23:37:34 2022 +0800
-
-    macintosh/adb: fix oob read in do_adb_query() function
-    
-    In do_adb_query() function of drivers/macintosh/adb.c, req->data is copied
-    form userland. The parameter "req->data[2]" is missing check, the array
-    size of adb_handler[] is 16, so adb_handler[req->data[2]].original_address and
-    adb_handler[req->data[2]].handler_id will lead to oob read.
-    
-    Cc: stable <stable@kernel.org>
-    Signed-off-by: Ning Qiang <sohu0106@126.com>
-    Reviewed-by: Kees Cook <keescook@chromium.org>
-    Reviewed-by: Greg Kroah-Hartman <gregkh@linuxfoundation.org>
-    Acked-by: Benjamin Herrenschmidt <benh@kernel.crashing.org>
-    Signed-off-by: Michael Ellerman <mpe@ellerman.id.au>
-    Link: https://lore.kernel.org/r/20220713153734.2248-1-sohu0106@126.com
-
-commit 69472ffa6575e3a1c1e3324dd06395af0f63eb71
-Author: Scott Cheloha <cheloha@linux.ibm.com>
-Date:   Wed Jul 13 15:23:35 2022 -0500
-
-    watchdog/pseries-wdt: initial support for H_WATCHDOG-based watchdog timers
-    
-    PAPR v2.12 defines a new hypercall, H_WATCHDOG.  The hypercall permits
-    guest control of one or more virtual watchdog timers.  The timers have
-    millisecond granularity.  The guest is terminated when a timer
-    expires.
-    
-    This patch adds a watchdog driver for these timers, "pseries-wdt".
-    
-    pseries_wdt_probe() currently assumes the existence of only one
-    platform device and always assigns it watchdogNumber 1.  If we ever
-    expose more than one timer to userspace we will need to devise a way
-    to assign a distinct watchdogNumber to each platform device at device
-    registration time.
-    
-    Signed-off-by: Scott Cheloha <cheloha@linux.ibm.com>
-    Acked-by: Guenter Roeck <linux@roeck-us.net>
-    Signed-off-by: Michael Ellerman <mpe@ellerman.id.au>
-    Link: https://lore.kernel.org/r/20220713202335.1217647-5-cheloha@linux.ibm.com
-
-commit 578030bfe117060bf86c81aaa7b3faead4589810
-Author: Scott Cheloha <cheloha@linux.ibm.com>
-Date:   Wed Jul 13 15:23:34 2022 -0500
-
-    powerpc/pseries: register pseries-wdt device with platform bus
-    
-    PAPR v2.12 defines a new hypercall, H_WATCHDOG.  The hypercall permits
-    guest control of one or more virtual watchdog timers.
-    
-    These timers do not conform to PowerPC device conventions.  They are
-    not affixed to any extant bus, nor do they have full representation in
-    the device tree.
-    
-    As a workaround we represent them as platform devices.
-    
-    This patch registers a single platform device, "pseries-wdt", with the
-    platform bus if the FW_FEATURE_WATCHDOG flag is set.
-    
-    A driver for this device, "pseries-wdt", will be introduced in a
-    subsequent patch.
-    
-    Signed-off-by: Scott Cheloha <cheloha@linux.ibm.com>
-    Signed-off-by: Michael Ellerman <mpe@ellerman.id.au>
-    Link: https://lore.kernel.org/r/20220713202335.1217647-4-cheloha@linux.ibm.com
-
-commit 1621563ec62ff143c7b817dd5eab0884cdfaf89d
-Author: Scott Cheloha <cheloha@linux.ibm.com>
-Date:   Wed Jul 13 15:23:33 2022 -0500
-
-    powerpc/pseries: add FW_FEATURE_WATCHDOG flag
-    
-    PAPR v2.12 specifies a new optional function set, "hcall-watchdog",
-    for the /rtas/ibm,hypertas-functions property.  The presence of this
-    function set indicates support for the H_WATCHDOG hypercall.
-    
-    Check for this function set and, if present, set the new
-    FW_FEATURE_WATCHDOG flag.
-    
-    Signed-off-by: Scott Cheloha <cheloha@linux.ibm.com>
-    Signed-off-by: Michael Ellerman <mpe@ellerman.id.au>
-    Link: https://lore.kernel.org/r/20220713202335.1217647-3-cheloha@linux.ibm.com
-
-commit c6b2bd262b33aa2451f52aec2190131d1762945a
-Author: Scott Cheloha <cheloha@linux.ibm.com>
-Date:   Wed Jul 13 15:23:32 2022 -0500
-
-    powerpc/pseries: hvcall.h: add H_WATCHDOG opcode, H_NOOP return code
-    
-    PAPR v2.12 defines a new hypercall, H_WATCHDOG.  The hypercall permits
-    guest control of one or more virtual watchdog timers.
-    
-    Add the opcode for the H_WATCHDOG hypercall to hvcall.h.  While here,
-    add a definition for H_NOOP, a possible return code for H_WATCHDOG.
-    
-    Signed-off-by: Scott Cheloha <cheloha@linux.ibm.com>
-    Signed-off-by: Michael Ellerman <mpe@ellerman.id.au>
-    Link: https://lore.kernel.org/r/20220713202335.1217647-2-cheloha@linux.ibm.com
-
-commit 3041808b522031dccfbd898e520109569f039860
-Author: Harry Yoo <harry.yoo@oracle.com>
-Date:   Wed Jun 15 00:26:35 2022 +0900
-
-    mm/slab_common: move generic bulk alloc/free functions to SLOB
-    
-    Now that only SLOB use __kmem_cache_{alloc,free}_bulk(), move them to
-    SLOB. No functional change intended.
-    
-    Signed-off-by: Hyeonggon Yoo <42.hyeyoo@gmail.com>
-    Signed-off-by: Vlastimil Babka <vbabka@suse.cz>
-
-commit 2055e67bb6a8fbb6aabdb9536443688ef52456c4
-Author: Harry Yoo <harry.yoo@oracle.com>
-Date:   Wed Jun 15 00:26:34 2022 +0900
-
-    mm/sl[au]b: use own bulk free function when bulk alloc failed
-    
-    There is no benefit to call generic bulk free function when
-    kmem_cache_alloc_bulk() failed. Use own kmem_cache_free_bulk()
-    instead of generic function.
-    
-    Note that if kmem_cache_alloc_bulk() fails to allocate first object in
-    SLUB, size is zero. So allow passing size == 0 to kmem_cache_free_bulk()
-    like SLAB's.
-    
-    Signed-off-by: Hyeonggon Yoo <42.hyeyoo@gmail.com>
-    Signed-off-by: Vlastimil Babka <vbabka@suse.cz>
-
-commit e8bba72b396cef7c919c73710f3c5884521adb4e
-Author: Jianmin Lv <lvjianmin@loongson.cn>
-Date:   Wed Jul 20 18:51:32 2022 +0800
-
-    irqchip / ACPI: Introduce ACPI_IRQ_MODEL_LPIC for LoongArch
-    
-    For LoongArch, ACPI_IRQ_MODEL_LPIC is introduced, and then the
-    callback acpi_get_gsi_domain_id and acpi_gsi_to_irq_fallback are
-    implemented.
-    
-    The acpi_get_gsi_domain_id callback returns related fwnode handle
-    of irqdomain for different GSI range.
-    
-    The acpi_gsi_to_irq_fallback will create new mapping for gsi when
-    the mapping of it is not found.
-    
-    Signed-off-by: Jianmin Lv <lvjianmin@loongson.cn>
-    Signed-off-by: Marc Zyngier <maz@kernel.org>
-    Link: https://lore.kernel.org/r/1658314292-35346-14-git-send-email-lvjianmin@loongson.cn
-
-commit b2d3e3354e2a0d0e912308618ea33d0337f405c3
-Author: Huacai Chen <chenhuacai@kernel.org>
-Date:   Wed Jul 20 18:51:31 2022 +0800
-
-    irqchip: Add LoongArch CPU interrupt controller support
-    
-    LoongArch CPUINTC stands for CSR.ECFG/CSR.ESTAT and related interrupt
-    controller that described in Section 7.4 of "LoongArch Reference Manual,
-    Vol 1". For more information please refer Documentation/loongarch/irq-
-    chip-model.rst.
-    
-    LoongArch CPUINTC has 13 interrupt sources: SWI0~1, HWI0~7, IPI, TI
-    (Timer) and PCOV (PMC). IRQ mappings of HWI0~7 are configurable (can be
-    created from DT/ACPI), but IPI, TI (Timer) and PCOV (PMC) are hardcoded
-    bits, so we expose the fwnode_handle to map them, and get mapped irq
-    by irq_create_mapping when using them.
-    
-    Co-developed-by: Jianmin Lv <lvjianmin@loongson.cn>
-    Signed-off-by: Jianmin Lv <lvjianmin@loongson.cn>
-    Signed-off-by: Huacai Chen <chenhuacai@loongson.cn>
-    Signed-off-by: Marc Zyngier <maz@kernel.org>
-    Link: https://lore.kernel.org/r/1658314292-35346-13-git-send-email-lvjianmin@loongson.cn
-
-commit dd281e1a1a937ee2f13bd0db5be78e5f5b811ca7
-Author: Huacai Chen <chenhuacai@kernel.org>
-Date:   Wed Jul 20 18:51:30 2022 +0800
-
-    irqchip: Add Loongson Extended I/O interrupt controller support
-    
-    EIOINTC stands for "Extended I/O Interrupts" that described in Section
-    11.2 of "Loongson 3A5000 Processor Reference Manual". For more
-    information please refer Documentation/loongarch/irq-chip-model.rst.
-    
-    Loongson-3A5000 has 4 cores per NUMA node, and each NUMA node has an
-    EIOINTC; while Loongson-3C5000 has 16 cores per NUMA node, and each NUMA
-    node has 4 EIOINTCs. In other words, 16 cores of one NUMA node in
-    Loongson-3C5000 are organized in 4 groups, each group connects to an
-    EIOINTC. We call the "group" here as an EIOINTC node, so each EIOINTC
-    node always includes 4 cores (both in Loongson-3A5000 and Loongson-
-    3C5000).
-    
-    Co-developed-by: Jianmin Lv <lvjianmin@loongson.cn>
-    Signed-off-by: Jianmin Lv <lvjianmin@loongson.cn>
-    Signed-off-by: Huacai Chen <chenhuacai@loongson.cn>
-    Signed-off-by: Marc Zyngier <maz@kernel.org>
-    Link: https://lore.kernel.org/r/1658314292-35346-12-git-send-email-lvjianmin@loongson.cn
-
-commit 0858ed035a85c3ae79553200d2d818797cf849f5
-Author: Huacai Chen <chenhuacai@kernel.org>
-Date:   Wed Jul 20 18:51:29 2022 +0800
-
-    irqchip/loongson-liointc: Add ACPI init support
-    
-    LIOINTC stands for "Legacy I/O Interrupts" that described in Section
-    11.1 of "Loongson 3A5000 Processor Reference Manual". For more
-    information please refer Documentation/loongarch/irq-chip-model.rst.
-    
-    Co-developed-by: Jianmin Lv <lvjianmin@loongson.cn>
-    Signed-off-by: Jianmin Lv <lvjianmin@loongson.cn>
-    Signed-off-by: Huacai Chen <chenhuacai@loongson.cn>
-    Signed-off-by: Marc Zyngier <maz@kernel.org>
-    Link: https://lore.kernel.org/r/1658314292-35346-11-git-send-email-lvjianmin@loongson.cn
-
-commit 023087324000ae704cf3cfd0abf1fc30c6e0e8d5
-Author: Huacai Chen <chenhuacai@kernel.org>
-Date:   Wed Jul 20 18:51:28 2022 +0800
-
-    irqchip/loongson-pch-msi: Add ACPI init support
-    
-    PCH-PIC/PCH-MSI stands for "Interrupt Controller" that described in
-    Section 5 of "Loongson 7A1000 Bridge User Manual". For more information
-    please refer Documentation/loongarch/irq-chip-model.rst.
-    
-    Co-developed-by: Jianmin Lv <lvjianmin@loongson.cn>
-    Signed-off-by: Jianmin Lv <lvjianmin@loongson.cn>
-    Signed-off-by: Huacai Chen <chenhuacai@loongson.cn>
-    Signed-off-by: Marc Zyngier <maz@kernel.org>
-    Link: https://lore.kernel.org/r/1658314292-35346-10-git-send-email-lvjianmin@loongson.cn
-
-commit bcdd75c596c89d7925a3438fde2578ca23a62b06
-Author: Huacai Chen <chenhuacai@kernel.org>
-Date:   Wed Jul 20 18:51:27 2022 +0800
-
-    irqchip/loongson-pch-pic: Add ACPI init support
-    
-    PCH-PIC/PCH-MSI stands for "Interrupt Controller" that described in
-    Section 5 of "Loongson 7A1000 Bridge User Manual". For more information
-    please refer Documentation/loongarch/irq-chip-model.rst.
-    
-    Co-developed-by: Jianmin Lv <lvjianmin@loongson.cn>
-    Signed-off-by: Jianmin Lv <lvjianmin@loongson.cn>
-    Signed-off-by: Huacai Chen <chenhuacai@loongson.cn>
-    Signed-off-by: Marc Zyngier <maz@kernel.org>
-    Link: https://lore.kernel.org/r/1658314292-35346-9-git-send-email-lvjianmin@loongson.cn
-
-commit ee73f14ee9eb7e1a04051b303b56130c4dd6e048
-Author: Huacai Chen <chenhuacai@kernel.org>
-Date:   Wed Jul 20 18:51:26 2022 +0800
-
-    irqchip: Add Loongson PCH LPC controller support
-    
-    PCH-LPC stands for "LPC Interrupts" that described in Section 24.3 of
-    "Loongson 7A1000 Bridge User Manual". For more information please refer
-    Documentation/loongarch/irq-chip-model.rst.
-    
-    Co-developed-by: Jianmin Lv <lvjianmin@loongson.cn>
-    Signed-off-by: Jianmin Lv <lvjianmin@loongson.cn>
-    Signed-off-by: Huacai Chen <chenhuacai@loongson.cn>
-    Signed-off-by: Marc Zyngier <maz@kernel.org>
-    Link: https://lore.kernel.org/r/1658314292-35346-8-git-send-email-lvjianmin@loongson.cn
-
-commit 2dfded47da329a0dd619144a6bb43aefc13a77ba
-Author: Jianmin Lv <lvjianmin@loongson.cn>
-Date:   Wed Jul 20 18:51:25 2022 +0800
-
-    LoongArch: Prepare to support multiple pch-pic and pch-msi irqdomain
-    
-    For systems with two chipsets, there are two related pch-pic and
-    pch-msi irqdomains, each of which has the same node id as its
-    parent irqdomain. So we use a structure to mantain the relation
-    of node and it's parent irqdomain as pch irqdomin, the 'pci_segment'
-    field is only used to match the pci segment of a pci device when
-    setting msi irqdomain for the device.
-    
-    struct acpi_vector_group {
-            int node;
-            int pci_segment;
-            struct irq_domain *parent;
-    };
-    
-    The field 'pci_segment' and 'node' are initialized from MCFG, and
-    the parent irqdomain driver will set field 'parent' by matching same
-    'node'.
-    
-    Signed-off-by: Jianmin Lv <lvjianmin@loongson.cn>
-    Signed-off-by: Marc Zyngier <maz@kernel.org>
-    Link: https://lore.kernel.org/r/1658314292-35346-7-git-send-email-lvjianmin@loongson.cn
-
-commit cd057667585411fbecc0c140727177d7d707c63a
-Author: Jianmin Lv <lvjianmin@loongson.cn>
-Date:   Wed Jul 20 18:51:24 2022 +0800
-
-    LoongArch: Use ACPI_GENERIC_GSI for gsi handling
-    
-    For LoongArch, generic gsi code(driver/acpi/irq.c) can be
-    reused after following patchs:
-    
-    APCI: irq: Add support for multiple GSI domains
-    ACPI: irq: Allow acpi_gsi_to_irq() to have an arch-specific fallback
-    
-    So, config ACPI_GENERIC_GSI for LoongArch with removing the gsi code
-    in arch directory.
-    
-    Signed-off-by: Jianmin Lv <lvjianmin@loongson.cn>
-    Signed-off-by: Marc Zyngier <maz@kernel.org>
-    Link: https://lore.kernel.org/r/1658314292-35346-6-git-send-email-lvjianmin@loongson.cn
-
-commit d319a299f4066685a787cfb89ad36fd78bb830ed
-Author: Jianmin Lv <lvjianmin@loongson.cn>
-Date:   Wed Jul 20 18:51:23 2022 +0800
-
-    genirq/generic_chip: Export irq_unmap_generic_chip
-    
-    Some irq controllers have to re-implement a private version for
-    irq_generic_chip_ops, because they have a different xlate to translate
-    hwirq. Export irq_unmap_generic_chip to allow reusing in drivers.
-    
-    Signed-off-by: Jianmin Lv <lvjianmin@loongson.cn>
-    Signed-off-by: Marc Zyngier <maz@kernel.org>
-    Link: https://lore.kernel.org/r/1658314292-35346-5-git-send-email-lvjianmin@loongson.cn
-
-commit 744b9a0c3c8334d705dea6af3645ea30d597c360
-Author: Marc Zyngier <maz@kernel.org>
-Date:   Wed Jul 20 18:51:22 2022 +0800
-
-    ACPI: irq: Allow acpi_gsi_to_irq() to have an arch-specific fallback
-    
-    It appears that the generic version of acpi_gsi_to_irq() doesn't
-    fallback to establishing a mapping if there is no pre-existing
-    one while the x86 version does.
-    
-    While arm64 seems unaffected by it, LoongArch is relying on the x86
-    behaviour. In an effort to prevent new architectures from reinventing
-    the proverbial wheel, provide an optional callback that the arch code
-    can set to restore the x86 behaviour.
-    
-    Hopefully we can eventually get rid of this in the future once
-    the expected behaviour has been clarified.
-    
-    Reported-by: Jianmin Lv <lvjianmin@loongson.cn>
-    Signed-off-by: Marc Zyngier <maz@kernel.org>
-    Signed-off-by: Jianmin Lv <lvjianmin@loongson.cn>
-    Tested-by: Hanjun Guo <guohanjun@huawei.com>
-    Reviewed-by: Hanjun Guo <guohanjun@huawei.com>
-    Link: https://lore.kernel.org/r/1658314292-35346-4-git-send-email-lvjianmin@loongson.cn
-
-commit 7327b16f5f56741960e11ae4d7ef0ffdff5fd252
-Author: Marc Zyngier <maz@kernel.org>
-Date:   Wed Jul 20 18:51:21 2022 +0800
-
-    APCI: irq: Add support for multiple GSI domains
-    
-    In an unfortunate departure from the ACPI spec, the LoongArch
-    architecture split its GSI space across multiple interrupt
-    controllers.
-    
-    In order to be able to reuse the core code and prevent
-    architectures from reinventing an already square wheel, offer
-    the arch code the ability to register a dispatcher function
-    that will return the domain fwnode for a given GSI.
-    
-    The ARM GIC drivers are updated to support this (with a single
-    domain, as intended).
-    
-    Signed-off-by: Marc Zyngier <maz@kernel.org>
-    Cc: Hanjun Guo <guohanjun@huawei.com>
-    Cc: Lorenzo Pieralisi <lorenzo.pieralisi@arm.com>
-    Signed-off-by: Jianmin Lv <lvjianmin@loongson.cn>
-    Tested-by: Hanjun Guo <guohanjun@huawei.com>
-    Reviewed-by: Hanjun Guo <guohanjun@huawei.com>
-    Link: https://lore.kernel.org/r/1658314292-35346-3-git-send-email-lvjianmin@loongson.cn
-
-commit af6a1cfa6859dab4a843ea07f1c2f04938f1715b
-Author: Marc Zyngier <maz@kernel.org>
-Date:   Wed Jul 20 18:51:20 2022 +0800
-
-    LoongArch: Provisionally add ACPICA data structures
-    
-    The LoongArch architecture is using ACPI, but the spec containing
-    the required updates still is in an unreleased state.
-    
-    Instead of preventing the inclusion of the IRQ support into the
-    kernel, add the missing bits to the arch-specific parts of
-    the ACPICA support.
-    
-    Once the ACPICA bits are updated to the version that supports
-    LoongArch, these bits can eventually be removed.
-    
-    Signed-off-by: Marc Zyngier <maz@kernel.org>
-    Signed-off-by: Jianmin Lv <lvjianmin@loongson.cn>
-    Link: https://lore.kernel.org/r/1658314292-35346-2-git-send-email-lvjianmin@loongson.cn
-
-commit 9b31e60800d8fa69027baf9ec7f03a0c5b145079
-Author: Florian Fainelli <f.fainelli@gmail.com>
-Date:   Fri Jul 15 11:55:49 2022 -0700
-
-    tools: Fixed MIPS builds due to struct flock re-definition
-    
-    Building perf for MIPS failed after 9f79b8b72339 ("uapi: simplify
-    __ARCH_FLOCK{,64}_PAD a little") with the following error:
-    
-      CC
-    /home/fainelli/work/buildroot/output/bmips/build/linux-custom/tools/perf/trace/beauty/fcntl.o
-    In file included from
-    ../../../../host/mipsel-buildroot-linux-gnu/sysroot/usr/include/asm/fcntl.h:77,
-                     from ../include/uapi/linux/fcntl.h:5,
-                     from trace/beauty/fcntl.c:10:
-    ../include/uapi/asm-generic/fcntl.h:188:8: error: redefinition of
-    'struct flock'
-     struct flock {
-            ^~~~~
-    In file included from ../include/uapi/linux/fcntl.h:5,
-                     from trace/beauty/fcntl.c:10:
-    ../../../../host/mipsel-buildroot-linux-gnu/sysroot/usr/include/asm/fcntl.h:63:8:
-    note: originally defined here
-     struct flock {
-            ^~~~~
-    
-    This is due to the local copy under
-    tools/include/uapi/asm-generic/fcntl.h including the toolchain's kernel
-    headers which already define 'struct flock' and define
-    HAVE_ARCH_STRUCT_FLOCK to future inclusions make a decision as to
-    whether re-defining 'struct flock' is appropriate or not.
-    
-    Make sure what do not re-define 'struct flock'
-    when HAVE_ARCH_STRUCT_FLOCK is already defined.
-    
-    Fixes: 9f79b8b72339 ("uapi: simplify __ARCH_FLOCK{,64}_PAD a little")
-    Signed-off-by: Florian Fainelli <f.fainelli@gmail.com>
-    Reviewed-by: Christoph Hellwig <hch@lst.de>
-    [arnd: sync with include/uapi/asm-generic/fcntl.h as well]
-    Signed-off-by: Arnd Bergmann <arnd@arndb.de>
-
-commit a6a468f50d6a1fa20bcd023f286713d243f5025d
-Author: Mark Brown <broonie@kernel.org>
-Date:   Thu Jul 7 11:36:32 2022 +0100
-
-    arm64/hwcap: Support FEAT_EBF16
-    
-    The v9.2 feature FEAT_EBF16 provides support for an extended BFloat16 mode.
-    Allow userspace to discover system support for this feature by adding a
-    hwcap for it.
-    
-    Signed-off-by: Mark Brown <broonie@kernel.org>
-    Reviewed-by: Catalin Marinas <catalin.marinas@arm.com>
-    Link: https://lore.kernel.org/r/20220707103632.12745-4-broonie@kernel.org
-    Signed-off-by: Will Deacon <will@kernel.org>
-
-commit 60c868eff2bc59656ff449258d30da23adae544a
-Author: Mark Brown <broonie@kernel.org>
-Date:   Thu Jul 7 11:36:31 2022 +0100
-
-    arm64/cpufeature: Store elf_hwcaps as a bitmap rather than unsigned long
-    
-    When we added support for AT_HWCAP2 we took advantage of the fact that we
-    have limited hwcaps to the low 32 bits and stored it along with AT_HWCAP
-    in a single unsigned integer. Thanks to the ever expanding capabilities of
-    the architecture we have now allocated all 64 of the bits in an unsigned
-    long so in preparation for adding more hwcaps convert elf_hwcap to be a
-    bitmap instead, with 64 bits allocated to each AT_HWCAP.
-    
-    There should be no functional change from this patch.
-    
-    Signed-off-by: Mark Brown <broonie@kernel.org>
-    Reviewed-by: Catalin Marinas <catalin.marinas@arm.com>
-    Link: https://lore.kernel.org/r/20220707103632.12745-3-broonie@kernel.org
-    Signed-off-by: Will Deacon <will@kernel.org>
-
-commit d3e4a9d30804a78387bfcb383371209417e05c9a
-Author: Mark Brown <broonie@kernel.org>
-Date:   Thu Jul 7 11:36:30 2022 +0100
-
-    arm64/hwcap: Document allocation of upper bits of AT_HWCAP
-    
-    The top two bits of AT_HWCAP are reserved for use by glibc and the rest of
-    the top 32 bits are being kept unallocated for potential use by glibc.
-    Document this in the header.
-    
-    Signed-off-by: Mark Brown <broonie@kernel.org>
-    Acked-by: Catalin Marinas <catalin.marinas@arm.com>
-    Acked-by: Szabolcs Nagy <szabolcs.nagy@arm.com>
-    Link: https://lore.kernel.org/r/20220707103632.12745-2-broonie@kernel.org
-    Signed-off-by: Will Deacon <will@kernel.org>
-
-commit 44484fa8eedf1c6e8f23ba2675b266abdd170a6e
-Merge: e5ec6a251338 7b66dfcc6e1e
-Author: David S. Miller <davem@davemloft.net>
-Date:   Wed Jul 20 11:13:54 2022 +0100
-
-    Merge tag 'linux-can-fixes-for-5.19-20220720' of git://git.kernel.org/pub/scm/linux/kernel/git/mkl/linux-can
-    
-    Marc Kleine-Budde says:
-    
-    ====================
-    this is a pull request of 2 patches for net/master.
-    
-    The first patch is by me and fixes the detection of the mcp251863 in
-    the mcp251xfd driver.
-    
-    The last patch is by Liang He and adds a missing of_node_put() in the
-    rcar_canfd driver.
-    ====================
-    
-    Signed-off-by: David S. Miller <davem@davemloft.net>
-
-commit 5fb859f79f4f49d9df16bac2b3a84a6fa3aaccf1
-Author: Alex Elder <elder@kernel.org>
-Date:   Tue Jul 19 09:18:55 2022 -0500
-
-    net: ipa: initialize ring indexes to 0
-    
-    When a GSI channel is initially allocated, and after it has been
-    reset, the hardware assumes its ring index is 0.  And although we
-    do initialize channels this way, the comments in the IPA code don't
-    really explain this.  For event rings, it doesn't matter what value
-    we use initially, so using 0 is just fine.
-    
-    Add some information about the assumptions made by hardware above
-    the definition of the gsi_ring structure in "gsi.h".
-    
-    Zero the index field for all rings (channel and event) when the ring
-    is allocated.  As a result, that function initializes all fields in
-    the structure.
-    
-    Stop zeroing the index the top of gsi_channel_program().  Initially
-    we'll use the index value set when the channel ring was allocated.
-    And we'll explicitly zero the index value in gsi_channel_reset()
-    before programming the hardware, adding a comment explaining why
-    it's required.
-    
-    For event rings, use the index initialized by gsi_ring_alloc()
-    rather than 0 when ringing the doorbell in gsi_evt_ring_program().
-    (It'll still be zero, but we won't assume that to be the case.)
-    
-    Use a local variable in gsi_evt_ring_program() that represents the
-    address of the event ring's ring structure.
-    
-    Signed-off-by: Alex Elder <elder@linaro.org>
-    Signed-off-by: David S. Miller <davem@davemloft.net>
-
-commit e5ec6a2513383fe2ecc2ee3b5f51d97acbbcd4d8
-Author: Ido Schimmel <idosch@nvidia.com>
-Date:   Tue Jul 19 15:26:26 2022 +0300
-
-    mlxsw: spectrum_router: Fix IPv4 nexthop gateway indication
-    
-    mlxsw needs to distinguish nexthops with a gateway from connected
-    nexthops in order to write the former to the adjacency table of the
-    device. The check used to rely on the fact that nexthops with a gateway
-    have a 'link' scope whereas connected nexthops have a 'host' scope. This
-    is no longer correct after commit 747c14307214 ("ip: fix dflt addr
-    selection for connected nexthop").
-    
-    Fix that by instead checking the address family of the gateway IP. This
-    is a more direct way and also consistent with the IPv6 counterpart in
-    mlxsw_sp_rt6_is_gateway().
-    
-    Cc: stable@vger.kernel.org
-    Fixes: 747c14307214 ("ip: fix dflt addr selection for connected nexthop")
-    Fixes: 597cfe4fc339 ("nexthop: Add support for IPv4 nexthops")
-    Signed-off-by: Ido Schimmel <idosch@nvidia.com>
-    Reviewed-by: Amit Cohen <amcohen@nvidia.com>
-    Reviewed-by: Nicolas Dichtel <nicolas.dichtel@6wind.com>
-    Reviewed-by: David Ahern <dsahern@kernel.org>

@@ -1,3 +1,748 @@
+    This is complex enough on it's own. Move it into a separate C file.
+    
+    Signed-off-by: Christian König <christian.koenig@amd.com>
+    Reviewed-by: Huang Rui <ray.huang@amd.com>
+    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
+
+commit 8acc7254577a3007029b4f13c759bf07d6719075
+Author: Christian König <christian.koenig@amd.com>
+Date:   Tue Aug 14 09:41:12 2018 +0200
+
+    drm/scheduler: trivial error handling fix
+    
+    Return -ENOMEM when allocating the rq_list fails.
+    
+    Signed-off-by: Christian König <christian.koenig@amd.com>
+    Reviewed-by: Huang Rui <ray.huang@amd.com>
+    Reviewed-by: Andrey Grodzovsky <andrey.grodzovsky@amd.com>
+    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
+
+commit ff30e9e8509cb877dc7cbc776b36c70f5bdd290f
+Author: Dan Carpenter <error27@gmail.com>
+Date:   Fri Aug 10 18:50:32 2018 +0800
+
+    drm/amdgpu: fix integer overflow test in amdgpu_bo_list_create()
+    
+    We accidentally left out the size of the amdgpu_bo_list struct.  It
+    could lead to memory corruption on 32 bit systems.  You'd have to
+    pick the absolute maximum and set "num_entries == 59652323" then size
+    would wrap to 16 bytes.
+    
+    Fixes: 920990cb080a ("drm/amdgpu: allocate the bo_list array after the list")
+    Signed-off-by: Dan Carpenter <dan.carpenter@oracle.com>
+    Reviewed-by: Huang Rui <ray.huang@amd.com>
+    Reviewed-by: Bas Nieuwenhuizen <basni@chromium.org>
+    Signed-off-by: Huang Rui <ray.huang@amd.com>
+    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
+
+commit e51ee68ff2eef2a0117a26ec28d64f86081df4e8
+Author: Rex Zhu <Rex.Zhu@amd.com>
+Date:   Mon Aug 13 18:37:39 2018 +0800
+
+    drm/amd/pp: OverDrive gfx domain voltage on Tonga
+    
+    Also ajust the gfx domain voltage on Tonga when user overdriver
+    the voltage.
+    
+    For Tonga, Driver do not update user's setting to voltage table
+    in smu, we only pick up a minimum value from voltage table that
+    not less than the user's setting.
+    
+    v2: fix a typo
+    
+    Acked-by: Alex Deucher <alexander.deucher@amd.com>
+    Signed-off-by: Rex Zhu <Rex.Zhu@amd.com>
+    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
+
+commit a54594752ad48de75dc0158f0c9b124177235efc
+Author: Rex Zhu <Rex.Zhu@amd.com>
+Date:   Tue Aug 14 17:31:09 2018 +0800
+
+    drm/amdgpu: Cancel the delay work when suspend
+    
+    Cancel the delay work to avoid the corner case that
+    ib test was not running when suspend
+    
+    Reviewed-by: Christian König <christian.koenig@amd.com>
+    Signed-off-by: Rex Zhu <Rex.Zhu@amd.com>
+    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
+
+commit 6dddaeef4f9e0445a75261f88e29de5a24e302c6
+Author: Alex Deucher <alexander.deucher@amd.com>
+Date:   Tue Aug 14 11:44:44 2018 -0500
+
+    drm/amdgpu: remove experimental flag for vega20
+    
+    Now that PSP and SMU support is in place.
+    
+    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
+
+commit 3082be1aeaeef52a907b9d5bff3c50011504c687
+Author: Feifei Xu <Feifei.Xu@amd.com>
+Date:   Tue Aug 14 10:33:25 2018 +0800
+
+    drm/amdgpu/psp: Enlarge PSP TMR SIZE from 3M to 4M.
+    
+    Enlarge the PSP TMR SIZE to 4M for dual UVD fw front-door loading.
+    
+    Signed-off-by: Feifei Xu <Feifei.Xu@amd.com>
+    Reviewed-by: Evan Quan <evan.quan@amd.com>
+    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
+
+commit 218a9fbc8a28f63dc0990070b81ad5574e87846c
+Author: Evan Quan <evan.quan@amd.com>
+Date:   Wed Jul 18 16:00:03 2018 +0800
+
+    drm/amdgpu: update vega20 sdma golden settings
+    
+    Updated vega20 SDMA0 and SDMA1 golden settings.
+    
+    Signed-off-by: Evan Quan <evan.quan@amd.com>
+    Signed-off-by: Feifei Xu <Feifei.Xu@amd.com>
+    Reviewed-by: Hawking Zhang <Hawking.Zhang@amd.com>
+    Reviewed-by: Alex Deucher <alexander.deucher@amd.com>
+    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
+
+commit 54d682d9a5b357eb711994fa94ef1bc44d7ce9d9
+Author: Feifei Xu <Feifei.Xu@amd.com>
+Date:   Thu Jul 26 12:31:34 2018 +0800
+
+    drm/amdgpu/gfx9: Update gfx9 golden settings.
+    
+    Update the goldensettings for vega20.
+    
+    Signed-off-by: Feifei Xu <Feifei.Xu@amd.com>
+    Signed-off-by: Evan Quan <evan.quan@amd.com>
+    Reviewed-by: Hawking Zhang <Hawking.Zhang@amd.com>
+    Reviewed-by: Alex Deucher <alexander.deucher@amd.com>
+    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
+
+commit ff50e15b00b0d107df58d0f95065015196015543
+Author: Evan Quan <evan.quan@amd.com>
+Date:   Fri Aug 10 14:27:56 2018 +0800
+
+    drm/amd/powerplay: added voltage boot time calibration
+    
+    Run AFLL BTC after upload pptable and before enabling
+    all smu features.
+    
+    Signed-off-by: Evan Quan <evan.quan@amd.com>
+    Reviewed-by: Rex Zhu <Rex.Zhu@amd.com>
+    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
+
+commit efa7ac67a80f31a35c6c3e2b40841439bf107fa2
+Author: Evan Quan <evan.quan@amd.com>
+Date:   Mon Jul 30 14:01:00 2018 +0800
+
+    drm/amd/powerplay: remove max DCEFCLK limitation
+    
+    The latest SMU fw removes the limitation that required
+    UCLK >= DCEFCLK.
+    
+    Signed-off-by: Evan Quan <evan.quan@amd.com>
+    Acked-by: Alex Deucher <alexander.deucher@amd.com>
+    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
+
+commit 16ed0ff2755c852c3222bf53d4a0d97f3665733e
+Author: Evan Quan <evan.quan@amd.com>
+Date:   Fri Jul 20 10:56:21 2018 +0800
+
+    drm/amd/powerplay: allow slow switch only if NBPState enabled
+    
+    Otherwise there may be potential SMU performance issues.
+    
+    Signed-off-by: Evan Quan <evan.quan@amd.com>
+    Reviewed-by: Rex Zhu <Rex.Zhu@amd.com>
+    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
+
+commit 5d923a692868609f77db4873a3ff4420853cb38c
+Author: Evan Quan <evan.quan@amd.com>
+Date:   Fri Jul 20 10:53:31 2018 +0800
+
+    drm/amd/powerplay: correct the argument for PPSMC_MSG_SetUclkFastSwitch
+    
+    The argument was set wrongly. Fast/slow switch was asked when there is
+    actually a slow/fast switch needed.
+    
+    Signed-off-by: Evan Quan <evan.quan@amd.com>
+    Reviewed-by: Rex Zhu <Rex.Zhu@amd.com>
+    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
+
+commit d940def9ab1f02bb421e02f3e9137153705a79e6
+Author: Evan Quan <evan.quan@amd.com>
+Date:   Thu Jul 19 18:40:25 2018 +0800
+
+    drm/amd/powerplay: avoid enabling/disabling uvd/vce dpm twice
+    
+    For vega20, there are two UVD rings which share one powerplay instance.
+    Under some case(two rings used parallel), the uvd dpm is disabled twice
+    which causes the SMC hang.
+    
+    Signed-off-by: Evan Quan <evan.quan@amd.com>
+    Reviewed-by: Rex Zhu <rezhu@amd.com>
+    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
+
+commit be6a55a11af64fc07e478ba0f964bef76521293b
+Author: Evan Quan <evan.quan@amd.com>
+Date:   Wed Jul 18 10:59:02 2018 +0800
+
+    drm/amd/powerplay: remove setting soc floor voltage before sending pptable
+    
+    SOC voltage is not able to switch and forced to low 0.8V when running HEVC.
+    Thus the test failed.
+    
+    Signed-off-by: Evan Quan <evan.quan@amd.com>
+    Reviewed-by: Rex Zhu <rezhu@amd.com>
+    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
+
+commit 3490738f9be9e20ac44dff4e76ed63762453ef68
+Author: Evan Quan <evan.quan@amd.com>
+Date:   Tue Jul 17 10:22:37 2018 +0800
+
+    drm/amd/powerplay: enable fclk ss by default
+    
+    Set fclk ss as enabled on default.
+    
+    Signed-off-by: Evan Quan <evan.quan@amd.com>
+    Reviewed-by: Rex Zhu <rezhu@amd.com>
+    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
+
+commit 0df5295c99de7bd092392bc6f902db26baf99042
+Author: Likun Gao <Likun.Gao@amd.com>
+Date:   Mon Jul 9 13:47:04 2018 -0500
+
+    drm/amdgpu/vg20: Change the load type of vega20 to psp (v2)
+    
+    Modified the vega20 load type to psp now that psp
+    support is implemented.
+    
+    v2: squash in fixes history (Alex)
+    
+    Signed-off-by: Likun Gao <Likun.Gao@amd.com>
+    Reviewed-by: Feifei Xu <Feifei.Xu@amd.com>
+    Reviewed-by: Hawking Zhang <Hawking.Zhang@amd.com>
+    Reviewed-by: Huang Rui <ray.huang@amd.com>
+    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
+
+commit 654f761cfa0454bbfdf50d5ed6dc004c92114a97
+Author: Feifei Xu <Feifei.Xu@amd.com>
+Date:   Fri May 11 14:54:50 2018 +0800
+
+    drm/amdgpu: Add psp 11.0 support for vega20. (v2)
+    
+    Add psp 11.0 code for vega20 and enable it.  PSP is the
+    security processor for the GPU.  It handles firmware
+    loading and GPU resets among other things.
+    
+    v2: whitespace fix, enable support, adjust reg includes (Alex)
+    
+    Signed-off-by: Feifei Xu <Feifei.Xu@amd.com>
+    Reviewed-by: Alex Deucher <alexander.deucher@amd.com>
+    Reviewed-by: Huang Rui <ray.huang@amd.com>
+    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
+
+commit a6637313c7bf013d30fc7d501a19a93fddab7b5f
+Author: Evan Quan <evan.quan@amd.com>
+Date:   Wed May 2 15:45:54 2018 +0800
+
+    drm/amdgpu: enable vega20 powerplay support
+    
+    Signed-off-by: Evan Quan <evan.quan@amd.com>
+    Reviewed-by: Huang Rui <ray.huang@amd.com>
+    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
+
+commit 8c191fe3d55309f0bd12ab5fa6f2272675a89f41
+Author: Evan Quan <evan.quan@amd.com>
+Date:   Mon May 21 10:43:31 2018 +0800
+
+    drm/amd/powerplay: update vega20 clocks threshold settings on power state adjust
+    
+    UVD, VCE and SOC clocks need to be taken into consideration. Also, the
+    thresholds need be updated correspondingly when stable power state is selected.
+    
+    Signed-off-by: Evan Quan <evan.quan@amd.com>
+    Reviewed-by: Alex Deucher <alexander.deucher@amd.com>
+    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
+
+commit acd116243a0da2a082dabd920ec68d782390d66d
+Author: Evan Quan <evan.quan@amd.com>
+Date:   Mon May 21 10:24:57 2018 +0800
+
+    drm/amd/powerplay: revise vega20 PPSMC_MSG_SetSoftMin/[Max]ByFreq settings
+    
+    UVD, VCE and Socclk also need to be taken into consideration when
+    setting PPSMC_MSG_SetSoftMinByFreq and PPSMC_MSG_SetSoftMaxByFreq.
+    
+    Signed-off-by: Evan Quan <evan.quan@amd.com>
+    Reviewed-by: Alex Deucher <alexander.deucher@amd.com>
+    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
+
+commit d617d4d73043bc4cbc316a7a1b4370fa5bc26a31
+Author: Evan Quan <evan.quan@amd.com>
+Date:   Mon May 21 10:19:06 2018 +0800
+
+    drm/amd/powerplay: new interfaces for overdrive vega20 sclk and mclk
+    
+    Add support for the new SMU firmware interface for clock adjustment.
+    
+    Signed-off-by: Evan Quan <evan.quan@amd.com>
+    Reviewed-by: Alex Deucher <alexander.deucher@amd.com>
+    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
+
+commit 7dd67c0d4200a333aa7f6fc9b077f423654987dd
+Author: Evan Quan <evan.quan@amd.com>
+Date:   Mon May 21 10:16:41 2018 +0800
+
+    drm/amd/powerplay: initialize vega20 overdrive settings
+    
+    The initialized overdrive settings are taken from vbios and SMU(
+    by PPSMC_MSG_TransferTableSmu2Dram).
+    
+    Signed-off-by: Evan Quan <evan.quan@amd.com>
+    Reviewed-by: Alex Deucher <alexander.deucher@amd.com>
+    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
+
+commit bc9b8c45b86ff24c34ad7e6a320ad11507ca9f63
+Author: Evan Quan <evan.quan@amd.com>
+Date:   Fri May 11 16:10:51 2018 +0800
+
+    drm/amd/powerplay: conv the vega20 pstate sclk/mclk into necessary 10KHz unit
+    
+    Powerplay uses 10KHz units.
+    
+    Signed-off-by: Evan Quan <evan.quan@amd.com>
+    Reviewed-by: Rex Zhu <Rex.Zhu@amd.com>
+    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
+
+commit 8dd97d6bc2c5875a365fbe0f4f00de3ae62390e2
+Author: Evan Quan <evan.quan@amd.com>
+Date:   Wed May 9 11:14:06 2018 +0800
+
+    drm/amd/powerplay: add vega20 pre_display_config_changed callback
+    
+    fix possible handshake hang and video playback crash
+    
+    Corner cases:
+     - Handshake between SMU and DCE causes hangs when CRTC is not
+       enabled
+     - System crash occurs when starting 4K playback with Movies and TV
+       in an SLS configuration
+    
+    Signed-off-by: Evan Quan <evan.quan@amd.com>
+    Reviewed-by: Alex Deucher <alexander.deucher@amd.com>
+    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
+
+commit b8497699ef8a1858e7246bf1abfa0c84a479f665
+Author: Evan Quan <evan.quan@amd.com>
+Date:   Tue May 8 18:23:16 2018 +0800
+
+    drm/amd/powerplay: export vega20 stable pstate clocks
+    
+    Needed for querying the stable pstate clocks.
+    
+    Signed-off-by: Evan Quan <evan.quan@amd.com>
+    Reviewed-by: Alex Deucher <alexander.deucher@amd.com>
+    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
+
+commit fff7e3e049d897801addf2e9051b3f26e48bdf46
+Author: Evan Quan <evan.quan@amd.com>
+Date:   Tue May 8 18:27:03 2018 +0800
+
+    drm/amd/powerplay: correct force clock level related settings for vega20 (v2)
+    
+    1. The min/max level is determined by soft_min_level/soft_max_level.
+    2. Vega20 comes with pptable v3 which has no vdd related
+    table(vdd_dep_on_socclk, vdd_dep_on_mclk) support.
+    3. Vega20 does not support separate fan feature control(enable or
+    disable).
+    
+    v2: squash in fixes:
+    - bug fix for force dpm level settings
+    - fix wrong data type
+    
+    Signed-off-by: Evan Quan <evan.quan@amd.com>
+    Reviewed-by: Alex Deucher <alexander.deucher@amd.com>
+    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
+
+commit 7c2912a26d363eb33d04b4009e857a81c918247b
+Author: Evan Quan <evan.quan@amd.com>
+Date:   Fri May 4 15:20:15 2018 +0800
+
+    drm/amd/powerplay: init vega20 uvd/vce powergate status on dpm setup
+    
+    This is essentially necessary when uvd/vce dpm is not enabled yet.
+    
+    Signed-off-by: Evan Quan <evan.quan@amd.com>
+    Reviewed-by: Alex Deucher <alexander.deucher@amd.com>
+    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
+
+commit 982b90319459c78fca0ddaac9858b2ef7bb5424c
+Author: Evan Quan <evan.quan@amd.com>
+Date:   Fri Jul 6 14:00:37 2018 -0500
+
+    drm/amd/powerplay: support workload profile query and setup for vega20
+    
+    Support the power profile API.
+    
+    Signed-off-by: Evan Quan <evan.quan@amd.com>
+    Reviewed-by: Alex Deucher <alexander.deucher@amd.com>
+    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
+
+commit da958630d530250c72bc54394ce77488acf2144c
+Author: Evan Quan <evan.quan@amd.com>
+Date:   Thu Aug 2 15:55:33 2018 -0500
+
+    drm/amd/powerplay: add the hw manager for vega20 (v3)
+    
+    hwmgr is the interface for the driver to setup state
+    structures which are used by the smu for managing the
+    power state.
+    
+    v2: squash in fixes:
+    - update set_watermarks_for_clocks_ranges to use common code
+    - drop unsupported apis
+    - correct MAX_REGULAR_DPM_NUMBER value
+    - multimonitor fixes
+    - add check for vbios pptable version
+    - revise dpm table setup
+    - init fclk dpm state
+    - Remove unused definition in vega20_hwmgr
+    - support power limit setup
+    - enable vega20 to honour DAL clock limits
+    - comment out dump_table debugging
+    v3: switch to SOC15 register access macros
+    
+    Signed-off-by: Evan Quan <evan.quan@amd.com>
+    Reviewed-by: Huang Rui <ray.huang@amd.com>
+    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
+
+commit f0e7e5e2a8e4cad91b24ae5dbcd308cd2c05382a
+Author: Evan Quan <evan.quan@amd.com>
+Date:   Fri May 11 10:56:25 2018 +0800
+
+    drm/amd/powerplay: new interfaces for ActivityMonitor table with SMU
+    
+    Vega20 has a new activity monitor table that is stored in memory.  Add
+    API to get and set the new table.
+    
+    Signed-off-by: Evan Quan <evan.quan@amd.com>
+    Reviewed-by: Alex Deucher <alexander.deucher@amd.com>
+    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
+
+commit f4eac80add11572fe36800c045a1ed1fd9132ec0
+Author: Evan Quan <evan.quan@amd.com>
+Date:   Thu Aug 2 15:52:41 2018 -0500
+
+    drm/amd/powerplay: add the smu manager for vega20 (v2)
+    
+    The SMU manager handles the driver interaction with the SMU
+    which handles clock and voltage controls.
+    
+    v2: switch to SOC15 register access macros
+        reserve space for ActivityMonitor table
+        enable SMU fw loading
+        Drop dead code from bringup
+    
+    Signed-off-by: Evan Quan <evan.quan@amd.com>
+    Reviewed-by: Huang Rui <ray.huang@amd.com>
+    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
+
+commit b9443b572c0614c54bc475abf5b3b7e6e88c1158
+Author: Evan Quan <evan.quan@amd.com>
+Date:   Wed Mar 21 16:36:08 2018 +0800
+
+    drm/amd/powerplay: add vega20_pptable.h (v2)
+    
+    v2: squash in table size fixes
+    
+    Signed-off-by: Evan Quan <evan.quan@amd.com>
+    Reviewed-by: Huang Rui <ray.huang@amd.com>
+    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
+
+commit 79df9413f7c3bc5ae305b8c08dbd048334dd6092
+Author: Evan Quan <evan.quan@amd.com>
+Date:   Wed Mar 21 16:21:51 2018 +0800
+
+    drm/amd/powerplay: add vega20_ppsmc.h (v2)
+    
+    v2: update to latest.
+    
+    Signed-off-by: Evan Quan <evan.quan@amd.com>
+    Reviewed-by: Huang Rui <ray.huang@amd.com>
+    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
+
+commit 5fef5b1e7d9b10847559bc1fcc8cc01bb84097b8
+Author: Evan Quan <evan.quan@amd.com>
+Date:   Wed Mar 21 16:16:41 2018 +0800
+
+    drm/amd/powerplay: add smu11_driver_if.h (v4)
+    
+    v2: cleanup
+    v3: fit the latest 40.6 smc fw
+    v4: update to latest.
+    
+    Signed-off-by: Evan Quan <evan.quan@amd.com>
+    Reviewed-by: Huang Rui <ray.huang@amd.com>
+    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
+
+commit 5f51ab41e7a0ca2b56080fe5e15fd3e32c96aecb
+Author: Evan Quan <evan.quan@amd.com>
+Date:   Wed Mar 21 14:10:21 2018 +0800
+
+    drm/amd/powerplay: add vega20_inc.h (v2)
+    
+    v2: use thm 11.0.2 headers
+    
+    Signed-off-by: Evan Quan <evan.quan@amd.com>
+    Reviewed-by: Huang Rui <ray.huang@amd.com>
+    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
+
+commit 7a0d7089c700fbdc1bd3da957c26c0b142536cf6
+Author: Evan Quan <evan.quan@amd.com>
+Date:   Wed May 2 15:50:10 2018 +0800
+
+    drm/amdgpu: update atomfirmware.h
+    
+    Add struct atom_smc_dpm_info_v4_3
+    
+    Signed-off-by: Evan Quan <evan.quan@amd.com>
+    Reviewed-by: Huang Rui <ray.huang@amd.com>
+    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
+
+commit fe3c948918e7e3d18eed85571d32a2f7c4b63a84
+Author: Feifei Xu <Feifei.Xu@amd.com>
+Date:   Fri Mar 23 14:44:28 2018 -0500
+
+    drm/amdgpu: Add nbio 7.4 support for vega20 (v3)
+    
+    Some register offset in nbio v7.4 are different with v7.0.
+    We need a seperate nbio_v7_4.c for vega20.
+    
+    v2: fix doorbell range for sdma (Alex)
+    v3: squash in static fix (kbuild test robot)
+    
+    Signed-off-by: Feifei Xu <Feifei.Xu@amd.com>
+    Reviewed-by: Hawking Zhang <Hawking.Zhang@amd.com>
+    Reviewed-by: Alex Deucher <alexander.deucher@amd.com>
+    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
+
+commit 25eaa565c47b229962d6c6f2212b224db188aef9
+Author: Alex Deucher <alexander.deucher@amd.com>
+Date:   Tue Apr 3 15:49:56 2018 -0500
+
+    Revert "drm/amdgpu: Add nbio support for vega20 (v2)"
+    
+    Revert this to add proper nbio 7.4 support.
+    
+    This reverts commit f5b2e1fa321eff20a9418ebd497d8a466f024a85.
+    
+    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
+
+commit e9126d09eeb514d349771c3b90c94535396ffe0a
+Author: Feifei Xu <Feifei.Xu@amd.com>
+Date:   Thu May 10 21:23:58 2018 +0800
+
+    drm/amdgpu/include: Add mp 11.0 header files. (v2)
+    
+    Add the system management controller v11.0 header files.
+    
+    v2: cleanup
+    
+    Signed-off-by: Feifei Xu <Feifei.Xu@amd.com>
+    Reviewed-by: Alex Deucher <alexander.deucher@amd.com>
+    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
+
+commit e6af616a7822294dac294d92a04772a467ef9fd7
+Author: Evan Quan <evan.quan@amd.com>
+Date:   Mon Mar 26 15:29:48 2018 +0800
+
+    drm/amdgpu/include: add thm 11.0.2 headers
+    
+    Headers for thermal controller.
+    
+    Signed-off-by: Evan Quan <evan.quan@amd.com>
+    Reviewed-by: Huang Rui <ray.huang@amd.com>
+    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
+
+commit c62d3cd0ddd629606a3830aa22e9dcc6c2a0d3bf
+Author: Feifei Xu <Feifei.Xu@amd.com>
+Date:   Wed Jan 17 19:42:33 2018 +0800
+
+    drm/amdgpu/include: Add sdma0/1 4.2 register headerfiles. (v3)
+    
+    These are the System DMA register headers for vega20.
+    
+    v2: cleanups (Alex)
+    v3: add missing licenses (Alex)
+    
+    Signed-off-by: Feifei Xu <Feifei.Xu@amd.com>
+    Acked-by: Hawking Zhang <Hawking.Zhang@amd.com>
+    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
+
+commit 1f902edecb3201eacae5e3735fe4857a987627d2
+Author: Feifei Xu <Feifei.Xu@amd.com>
+Date:   Wed Jan 17 20:05:19 2018 +0800
+
+    drm/amdgpu/include: Add nbio 7.4 header files (v4)
+    
+    v2: Cleanups (Alex)
+    v3: More updates (Alex)
+    v4: more cleanups (Alex)
+    
+    Signed-off-by: Feifei Xu <Feifei.Xu@amd.com>
+    Acked-by: Hawking Zhang <Hawking.Zhang@amd.com>
+    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
+
+commit a69e40fd824ddae4f515ca8e754882bebf644ed4
+Author: Mauro Rossi <issor.oruam@gmail.com>
+Date:   Sun Aug 12 21:43:03 2018 +0200
+
+    drm/radeon: enable ABGR and XBGR formats (v2)
+    
+    Add support for DRM_FORMAT_{A,X}BGR8888 in atombios_crtc
+    Swapping of red and blue channels is implemented for radeon chipsets:
+    DCE2/R6xx and later - crossbar registers defined where needed and used
+    DCE1/R5xx - AVIVO_D1GRPH_SWAP_RB bit is used
+    
+    (v2) Set AVIVO_D1GRPH_SWAP_RB bit in fb_format, using bitwise OR for DCE1 path
+         Use bitwise OR where required for big endian settings in fb_swap
+         Use existing code style CHIP_R600 condition, fix typo in R600 blue crossbar
+    
+    Signed-off-by: Mauro Rossi <issor.oruam@gmail.com>
+    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
+
+commit 00ecc6e6d4eeba9681ec91f9601a9ed1a68a9e7f
+Author: Mauro Rossi <issor.oruam@gmail.com>
+Date:   Sun Aug 12 21:43:02 2018 +0200
+
+    drm/amdgpu: enable ABGR and XBGR formats (v2)
+    
+    Add support for DRM_FORMAT_{A,X}BGR8888 in amdgpu with amd dc disabled
+    
+    (v2) Crossbar registers are defined and used to swap red and blue channels,
+         keeping the existing coding style in each of the dce modules.
+         After setting crossbar bits in fb_swap, use bitwise OR for big endian
+         where required in DCE6 and DCE8 which do not rely on REG_SET_FIELD()
+    
+    Signed-off-by: Mauro Rossi <issor.oruam@gmail.com>
+    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
+
+commit bcd47f60ab65c780eef44cc09c0e264453dd455e
+Author: Mauro Rossi <issor.oruam@gmail.com>
+Date:   Sun Aug 12 21:43:01 2018 +0200
+
+    drm/amd/display: enable ABGR and XBGR formats (v4)
+    
+    SURFACE_PIXEL_FORMAT_GRPH_ABGR8888 is supported in amd/display/dc/dc_hw_types.h
+    and the necessary crossbars register controls to swap red and blue channels
+    are already implemented in drm/amd/display/dc/dce/dce_mem_input.c
+    
+    (v4) Logic to handle new formats is added only in amdgpu_dm module.
+    
+    Signed-off-by: Mauro Rossi <issor.oruam@gmail.com>
+    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
+
+commit a19c3bea8ebea8f4ee740c56a6796dbcef692474
+Author: Alex Deucher <alexander.deucher@amd.com>
+Date:   Fri Aug 10 13:21:09 2018 -0500
+
+    drm/amdgpu/powerplay/vega10: enable AVFS control via ppfeaturemask
+    
+    Allow the user to disable AFVS via ppfeaturemask for debugging.
+    
+    Reviewed-by: Rex Zhu <Rex.Zhu@amd.com>
+    Reviewed-by: Huang Rui <ray.huang@amd.com>
+    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
+
+commit b4abff4bb2b43e94d7d36432d02a21ea25724bf8
+Author: Alex Deucher <alexander.deucher@amd.com>
+Date:   Fri Aug 10 13:19:26 2018 -0500
+
+    drm/amdgpu/powerplay/smu7: enable AVFS control via ppfeaturemask
+    
+    Allow the user to disable AFVS via ppfeaturemask for debugging.
+    
+    Reviewed-by: Rex Zhu <Rex.Zhu@amd.com>
+    Reviewed-by: Huang Rui <ray.huang@amd.com>
+    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
+
+commit a4ead3e5d6f37b49291b81c1016e3d6f03843f2f
+Author: Alex Deucher <alexander.deucher@amd.com>
+Date:   Fri Aug 10 13:09:43 2018 -0500
+
+    drm/amdgpu: add AVFS control to PP_FEATURE_MASK
+    
+    Add a ppfeaturemask flag to disable AVFS control.
+    
+    Reviewed-by: Rex Zhu <Rex.Zhu@amd.com>
+    Reviewed-by: Huang Rui <ray.huang@amd.com>
+    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
+
+commit 5d0e7e5caa08e1548aa39ad316202bd99bf970c4
+Author: Tony Cheng <tony.cheng@amd.com>
+Date:   Wed Jul 18 20:29:13 2018 -0400
+
+    drm/amd/display: dc 3.1.62
+    
+    Signed-off-by: Tony Cheng <tony.cheng@amd.com>
+    Reviewed-by: Steven Chiu <Steven.Chiu@amd.com>
+    Acked-by: Leo Li <sunpeng.li@amd.com>
+    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
+
+commit 56780940389a344a949d53ed7be77012a20ced7a
+Author: Leo (Sunpeng) Li <sunpeng.li@amd.com>
+Date:   Wed Aug 1 10:20:53 2018 -0400
+
+    drm/amd/display: Remove redundant non-zero and overflow check
+    
+    [Why]
+    Unsigned int is guaranteed to be >= 0, and read_channel_reply checks for
+    overflows. read_channel_reply also returns -1 on error, which is what
+    dc_link_aux_transfer is expected to return on error.
+    
+    [How]
+    Remove the if-statement. Return result of read_channel_reply directly.
+    
+    Signed-off-by: Leo (Sunpeng) Li <sunpeng.li@amd.com>
+    Reviewed-by: Mikita Lipski <Mikita.Lipski@amd.com>
+    Acked-by: Leo Li <sunpeng.li@amd.com>
+    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
+
+commit 2f14bc8968e3d97fc46bb464045d0fa8fbd2b013
+Author: Charlene Liu <charlene.liu@amd.com>
+Date:   Tue Jul 31 20:14:26 2018 -0400
+
+    drm/amd/display: add retimer log for HWQ tuning use.
+    
+    Signed-off-by: Charlene Liu <charlene.liu@amd.com>
+    Reviewed-by: Dmytro Laktyushkin <Dmytro.Laktyushkin@amd.com>
+    Acked-by: Leo Li <sunpeng.li@amd.com>
+    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
+
+commit f137586b2b2bb3ea0b9886b0929055ddef5a32f4
+Author: Dmytro Laktyushkin <Dmytro.Laktyushkin@amd.com>
+Date:   Tue Jul 17 17:15:48 2018 -0400
+
+    drm/amd/display: fix dml handling of mono8/16 pixel formats
+    
+    mono formats are treated exactly the same as equivallent bpp
+    444 formats. Dml validation however lacks 444 8 bit format
+    while dml perf param calculation lacks mono format support
+    
+    This change makes them equivallent as far as the enum is concerned
+    to avoid having to update dml
+    
+    Signed-off-by: Dmytro Laktyushkin <Dmytro.Laktyushkin@amd.com>
+    Reviewed-by: Charlene Liu <Charlene.Liu@amd.com>
+    Acked-by: Leo Li <sunpeng.li@amd.com>
+    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
+
+commit c4621988d49785849a9fa817721d960798d14e19
+Author: Dmytro Laktyushkin <Dmytro.Laktyushkin@amd.com>
+Date:   Mon Jul 30 14:41:01 2018 -0400
+
+    drm/amd/display: Add dprefclk value to dce_dccg
+    
     This allows us to avoid any vbios bugs when initializing clocks
     
     Signed-off-by: Dmytro Laktyushkin <Dmytro.Laktyushkin@amd.com>
@@ -2384669,637 +2385414,3 @@ Date:   Mon Feb 27 21:37:12 2017 +0100
     
     drivers/scsi/lpfc/lpfc_nvme.c: In function 'lpfc_nvme_ls_req':
     drivers/scsi/lpfc/lpfc_logmsg.h:52:52: error: format '%llu' expects argument of type 'long long unsigned int', but argument 11 has type 'dma_addr_t {aka unsigned int}' [-Werror=format=]
-    drivers/scsi/lpfc/lpfc_logmsg.h:52:52: error: format '%llu' expects argument of type 'long long unsigned int', but argument 12 has type 'dma_addr_t {aka unsigned int}' [-Werror=format=]
-    drivers/scsi/lpfc/lpfc_nvme.c: In function 'lpfc_nvme_ls_abort':
-    drivers/scsi/lpfc/lpfc_logmsg.h:52:52: error: format '%llu' expects argument of type 'long long unsigned int', but argument 11 has type 'dma_addr_t {aka unsigned int}' [-Werror=format=]
-    drivers/scsi/lpfc/lpfc_logmsg.h:52:52: error: format '%llu' expects argument of type 'long long unsigned int', but argument 12 has type 'dma_addr_t {aka unsigned int}' [-Werror=format=]
-    
-    printk has a special "%pad" format string that passes the dma address by
-    reference to solve this problem.
-    
-    Fixes: 01649561a8b4 ("scsi: lpfc: NVME Initiator: bind to nvme_fc api")
-    Signed-off-by: Arnd Bergmann <arnd@arndb.de>
-    Signed-off-by: Martin K. Petersen <martin.petersen@oracle.com>
-
-commit 90ec7c9dff07d676c0b9b499286b931005c6b051
-Author: Arnd Bergmann <arnd@arndb.de>
-Date:   Mon Feb 27 21:31:43 2017 +0100
-
-    scsi: lpfc: use div_u64 for 64-bit division
-    
-    The new debugfs output causes a link error on 32-bit architectures:
-    
-    ERROR: "__aeabi_uldivmod" [drivers/scsi/lpfc/lpfc.ko] undefined!
-    
-    This code is not performance critical, so we can simply use div_u64().
-    
-    [mkp: fixed up whitespace]
-    
-    Fixes: bd2cdd5e400f ("scsi: lpfc: NVME Initiator: Add debugfs support")
-    Fixes: 2b65e18202fd ("scsi: lpfc: NVME Target: Add debugfs support")
-    Signed-off-by: Arnd Bergmann <arnd@arndb.de>
-    Signed-off-by: Martin K. Petersen <martin.petersen@oracle.com>
-
-commit 3e761a42e19c63b624ebac94d918d8a15e07e2a7
-Author: Dave Jiang <dave.jiang@intel.com>
-Date:   Mon Feb 27 14:30:25 2017 -0800
-
-    mm, x86: fix HIGHMEM64 && PARAVIRT build config for native_pud_clear()
-    
-    Looks like I also missed the build config that includes
-    CONFIG_HIGHMEM64G && CONFIG_PARAVIRT to export the native_pud_clear()
-    dummy function.
-    
-    Fixes: a00cc7d9dd93d ("mm, x86: add support for PUD-sized transparent hugepages")
-    Link: http://lkml.kernel.org/r/148823188084.56076.17451228917824355200.stgit@djiang5-desk3.ch.intel.com
-    Signed-off-by: Dave Jiang <dave.jiang@intel.com>
-    Reported-by: Laura Abbott <labbott@redhat.com>
-    Reported-by: Boris Ostrovsky <boris.ostrovsky@oracle.com>
-    Cc: Matthew Wilcox <mawilcox@microsoft.com>
-    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
-    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
-
-commit 2959a5f726f6510d6dd7c958f8877e08d0cf589c
-Author: Jinbum Park <jinb.park7@gmail.com>
-Date:   Mon Feb 27 14:30:22 2017 -0800
-
-    mm: add arch-independent testcases for RODATA
-    
-    This patch makes arch-independent testcases for RODATA.  Both x86 and
-    x86_64 already have testcases for RODATA, But they are arch-specific
-    because using inline assembly directly.
-    
-    And cacheflush.h is not a suitable location for rodata-test related
-    things.  Since they were in cacheflush.h, If someone change the state of
-    CONFIG_DEBUG_RODATA_TEST, It cause overhead of kernel build.
-    
-    To solve the above issues, write arch-independent testcases and move it
-    to shared location.
-    
-    [jinb.park7@gmail.com: fix config dependency]
-      Link: http://lkml.kernel.org/r/20170209131625.GA16954@pjb1027-Latitude-E5410
-    Link: http://lkml.kernel.org/r/20170129105436.GA9303@pjb1027-Latitude-E5410
-    Signed-off-by: Jinbum Park <jinb.park7@gmail.com>
-    Acked-by: Kees Cook <keescook@chromium.org>
-    Cc: Ingo Molnar <mingo@redhat.com>
-    Cc: H. Peter Anvin <hpa@zytor.com>
-    Cc: Arjan van de Ven <arjan@linux.intel.com>
-    Cc: Laura Abbott <labbott@redhat.com>
-    Cc: Russell King <linux@armlinux.org.uk>
-    Cc: Valentin Rothberg <valentinrothberg@gmail.com>
-    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
-    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
-
-commit 8d85063adbb1eb3d168e226fef96995391462c20
-Author: Fabian Frederick <fabf@skynet.be>
-Date:   Mon Feb 27 14:30:19 2017 -0800
-
-    hfs: atomically read inode size
-    
-    See i_size_read() comments in include/linux/fs.h
-    
-    Link: http://lkml.kernel.org/r/20170123175245.3272-1-fabf@skynet.be
-    Signed-off-by: Fabian Frederick <fabf@skynet.be>
-    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
-    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
-
-commit b279ddc3382426f8e05068de3488a2993f68dc26
-Author: Vegard Nossum <vegard.nossum@oracle.com>
-Date:   Mon Feb 27 14:30:16 2017 -0800
-
-    mm: clarify mm_struct.mm_{users,count} documentation
-    
-    Clarify documentation relating to mm_users and mm_count, and switch to
-    kernel-doc syntax.
-    
-    Link: http://lkml.kernel.org/r/20161218123229.22952-4-vegard.nossum@oracle.com
-    Signed-off-by: Vegard Nossum <vegard.nossum@oracle.com>
-    Acked-by: Michal Hocko <mhocko@suse.com>
-    Acked-by: Peter Zijlstra (Intel) <peterz@infradead.org>
-    Acked-by: David Rientjes <rientjes@google.com>
-    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
-    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
-
-commit 388f79345502232d335467e8fa6f8e55a18844e1
-Author: Vegard Nossum <vegard.nossum@oracle.com>
-Date:   Mon Feb 27 14:30:13 2017 -0800
-
-    mm: use mmget_not_zero() helper
-    
-    We already have the helper, we can convert the rest of the kernel
-    mechanically using:
-    
-      git grep -l 'atomic_inc_not_zero.*mm_users' | xargs sed -i 's/atomic_inc_not_zero(&\(.*\)->mm_users)/mmget_not_zero\(\1\)/'
-    
-    This is needed for a later patch that hooks into the helper, but might
-    be a worthwhile cleanup on its own.
-    
-    Link: http://lkml.kernel.org/r/20161218123229.22952-3-vegard.nossum@oracle.com
-    Signed-off-by: Vegard Nossum <vegard.nossum@oracle.com>
-    Acked-by: Michal Hocko <mhocko@suse.com>
-    Acked-by: Peter Zijlstra (Intel) <peterz@infradead.org>
-    Acked-by: David Rientjes <rientjes@google.com>
-    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
-    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
-
-commit 3fce371bfac2be0396ffc1e763600e6c6b1bb52a
-Author: Vegard Nossum <vegard.nossum@oracle.com>
-Date:   Mon Feb 27 14:30:10 2017 -0800
-
-    mm: add new mmget() helper
-    
-    Apart from adding the helper function itself, the rest of the kernel is
-    converted mechanically using:
-    
-      git grep -l 'atomic_inc.*mm_users' | xargs sed -i 's/atomic_inc(&\(.*\)->mm_users);/mmget\(\1\);/'
-      git grep -l 'atomic_inc.*mm_users' | xargs sed -i 's/atomic_inc(&\(.*\)\.mm_users);/mmget\(\&\1\);/'
-    
-    This is needed for a later patch that hooks into the helper, but might
-    be a worthwhile cleanup on its own.
-    
-    (Michal Hocko provided most of the kerneldoc comment.)
-    
-    Link: http://lkml.kernel.org/r/20161218123229.22952-2-vegard.nossum@oracle.com
-    Signed-off-by: Vegard Nossum <vegard.nossum@oracle.com>
-    Acked-by: Michal Hocko <mhocko@suse.com>
-    Acked-by: Peter Zijlstra (Intel) <peterz@infradead.org>
-    Acked-by: David Rientjes <rientjes@google.com>
-    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
-    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
-
-commit f1f1007644ffc8051a4c11427d58b1967ae7b75a
-Author: Vegard Nossum <vegard.nossum@oracle.com>
-Date:   Mon Feb 27 14:30:07 2017 -0800
-
-    mm: add new mmgrab() helper
-    
-    Apart from adding the helper function itself, the rest of the kernel is
-    converted mechanically using:
-    
-      git grep -l 'atomic_inc.*mm_count' | xargs sed -i 's/atomic_inc(&\(.*\)->mm_count);/mmgrab\(\1\);/'
-      git grep -l 'atomic_inc.*mm_count' | xargs sed -i 's/atomic_inc(&\(.*\)\.mm_count);/mmgrab\(\&\1\);/'
-    
-    This is needed for a later patch that hooks into the helper, but might
-    be a worthwhile cleanup on its own.
-    
-    (Michal Hocko provided most of the kerneldoc comment.)
-    
-    Link: http://lkml.kernel.org/r/20161218123229.22952-1-vegard.nossum@oracle.com
-    Signed-off-by: Vegard Nossum <vegard.nossum@oracle.com>
-    Acked-by: Michal Hocko <mhocko@suse.com>
-    Acked-by: Peter Zijlstra (Intel) <peterz@infradead.org>
-    Acked-by: David Rientjes <rientjes@google.com>
-    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
-    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
-
-commit 522b837c672eba9e9fb69f9f52bced0256dc6697
-Author: Alexey Dobriyan <adobriyan@gmail.com>
-Date:   Mon Feb 27 14:30:05 2017 -0800
-
-    checkpatch: warn when formats use %Z and suggest %z
-    
-    vsnprintf extension %Z<foo> is non-standard C.  Suggest the use of %z
-    instead.
-    
-    Miscellanea:
-    
-     - Correct the misuse of type string PRINTF_0xDECIMAL type strings are
-       supposed to be uppercase only. Fix this and add tr/[a-z]/[A-Z] to the
-       type check in case I forget this again sometime in the future.
-    
-     - Improve the mechanism to find these defects so all 3 current checks
-       are done on the format string
-    
-    [joe@perches.com: correct the misuse of type string PRINTF_0xDECIMAL, improve the mechanism to find these defects]
-      Link: http://lkml.kernel.org/r/4e3ad74b0c9dc229b06018a2d79655308ddbbebd.1484014173.git.joe@perches.com
-    Link: http://lkml.kernel.org/r/20170109235955.GA6787@avx2
-    Signed-off-by: Alexey Dobriyan <adobriyan@gmail.com>
-    Signed-off-by: Joe Perches <joe@perches.com>
-    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
-    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
-
-commit 5b5e0928f742cfa853b2411400a1b19fa379d758
-Author: Alexey Dobriyan <adobriyan@gmail.com>
-Date:   Mon Feb 27 14:30:02 2017 -0800
-
-    lib/vsprintf.c: remove %Z support
-    
-    Now that %z is standartised in C99 there is no reason to support %Z.
-    Unlike %L it doesn't even make format strings smaller.
-    
-    Use BUILD_BUG_ON in a couple ATM drivers.
-    
-    In case anyone didn't notice lib/vsprintf.o is about half of SLUB which
-    is in my opinion is quite an achievement.  Hopefully this patch inspires
-    someone else to trim vsprintf.c more.
-    
-    Link: http://lkml.kernel.org/r/20170103230126.GA30170@avx2
-    Signed-off-by: Alexey Dobriyan <adobriyan@gmail.com>
-    Cc: Andy Shevchenko <andy.shevchenko@gmail.com>
-    Cc: Rasmus Villemoes <linux@rasmusvillemoes.dk>
-    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
-    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
-
-commit d7f6724366c5ccb52b9b2e403b0a9383803bd47a
-Author: Jinbum Park <jinb.park7@gmail.com>
-Date:   Mon Feb 27 14:29:59 2017 -0800
-
-    scripts/spelling.txt: add some typo-words
-    
-    I wrote a simple script to find new typo not in spelling.txt.
-    (https://github.com/jinb-park/find-linux-kernel-typo)
-    
-    and get following result:
-    
-            [ rank ]
-            63 paramaters
-            18 alignement
-            9 strucuture
-            ....
-    
-    The number means how many files include the typo.
-    This patch adds these common typo.
-    
-    Link: http://lkml.kernel.org/r/20170112113452.GA7042@pjb1027-Latitude-E5410
-    Signed-off-by: Jinbum Park <jinb.park7@gmail.com>
-    Acked-by: Kees Cook <keescook@chromium.org>
-    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
-    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
-
-commit 4091fb95b5f8dea37568d1a94c8227244bade891
-Author: Masahiro Yamada <yamada.masahiro@socionext.com>
-Date:   Mon Feb 27 14:29:56 2017 -0800
-
-    scripts/spelling.txt: add "followings" pattern and fix typo instances
-    
-    Fix typos and add the following to the scripts/spelling.txt:
-    
-      followings||following
-    
-    While we are here, add a missing colon in the boilerplate in DT binding
-    documents.  The "you SoC" in allwinner,sunxi-pinctrl.txt was fixed as
-    well.
-    
-    I reworded "as the followings:" to "as follows:" for
-    drivers/usb/gadget/udc/renesas_usb3.c.
-    
-    Link: http://lkml.kernel.org/r/1481573103-11329-32-git-send-email-yamada.masahiro@socionext.com
-    Signed-off-by: Masahiro Yamada <yamada.masahiro@socionext.com>
-    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
-    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
-
-commit 608595ed9b33ff8dd77ba12b96023212846e39ff
-Author: Masahiro Yamada <yamada.masahiro@socionext.com>
-Date:   Mon Feb 27 14:29:53 2017 -0800
-
-    scripts/spelling.txt: add "therfore" pattern and fix typo instances
-    
-    Fix typos and add the following to the scripts/spelling.txt:
-    
-      therfore||therefore
-    
-    Besides, tidy up comment blocks for 80-col wrapping.
-    
-    Link: http://lkml.kernel.org/r/1481573103-11329-31-git-send-email-yamada.masahiro@socionext.com
-    Signed-off-by: Masahiro Yamada <yamada.masahiro@socionext.com>
-    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
-    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
-
-commit b8a14f3379a637f61deed4ce3e5180f1f34d40d1
-Author: Masahiro Yamada <yamada.masahiro@socionext.com>
-Date:   Mon Feb 27 14:29:50 2017 -0800
-
-    scripts/spelling.txt: add "overwriten" pattern and fix typo instances
-    
-    Fix typos and add the following to the scripts/spelling.txt:
-    
-      overwrien||overwritten
-    
-    Link: http://lkml.kernel.org/r/1481573103-11329-30-git-send-email-yamada.masahiro@socionext.com
-    Signed-off-by: Masahiro Yamada <yamada.masahiro@socionext.com>
-    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
-    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
-
-commit 9a284e5c9e04a3533f72eda8956162dfc77684a9
-Author: Masahiro Yamada <yamada.masahiro@socionext.com>
-Date:   Mon Feb 27 14:29:48 2017 -0800
-
-    scripts/spelling.txt: add "overwritting" pattern and fix typo instances
-    
-    Fix typos and add the following to the scripts/spelling.txt:
-    
-      overwritting||overwriting
-    
-    Link: http://lkml.kernel.org/r/1481573103-11329-29-git-send-email-yamada.masahiro@socionext.com
-    Signed-off-by: Masahiro Yamada <yamada.masahiro@socionext.com>
-    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
-    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
-
-commit 1cce200081d182e0ae6b40bcb1cfdecfdfc09fe4
-Author: Masahiro Yamada <yamada.masahiro@socionext.com>
-Date:   Mon Feb 27 14:29:45 2017 -0800
-
-    scripts/spelling.txt: add "deintialize(d)" pattern and fix typo instances
-    
-    Fix typos and add the following to the scripts/spelling.txt:
-    
-      deintializing||deinitializing
-      deintialize||deinitialize
-      deintialized||deinitialized
-    
-    Link: http://lkml.kernel.org/r/1481573103-11329-28-git-send-email-yamada.masahiro@socionext.com
-    Signed-off-by: Masahiro Yamada <yamada.masahiro@socionext.com>
-    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
-    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
-
-commit 66f00449086f76a6d859dfcbe7a2a151240b233c
-Author: Masahiro Yamada <yamada.masahiro@socionext.com>
-Date:   Mon Feb 27 14:29:42 2017 -0800
-
-    scripts/spelling.txt: add "disassocation" pattern and fix typo instances
-    
-    Fix typos and add the following to the scripts/spelling.txt:
-    
-      disassocation||disassociation
-    
-    Link: http://lkml.kernel.org/r/1481573103-11329-27-git-send-email-yamada.masahiro@socionext.com
-    Signed-off-by: Masahiro Yamada <yamada.masahiro@socionext.com>
-    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
-    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
-
-commit 0cf2a848efc657554cf0a9b3d8fa0039002026a9
-Author: Masahiro Yamada <yamada.masahiro@socionext.com>
-Date:   Mon Feb 27 14:29:39 2017 -0800
-
-    scripts/spelling.txt: add "omited" pattern and fix typo instances
-    
-    Fix typos and add the following to the scripts/spelling.txt:
-    
-      omited||omitted
-      omiting||omitting
-    
-    Link: http://lkml.kernel.org/r/1481573103-11329-26-git-send-email-yamada.masahiro@socionext.com
-    Signed-off-by: Masahiro Yamada <yamada.masahiro@socionext.com>
-    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
-    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
-
-commit 34dcaf40c1e0316038ffdad621fc7603373c89f1
-Author: Masahiro Yamada <yamada.masahiro@socionext.com>
-Date:   Mon Feb 27 14:29:36 2017 -0800
-
-    scripts/spelling.txt: add "explictely" pattern and fix typo instances
-    
-    Fix typos and add the following to the scripts/spelling.txt:
-    
-      explictely||explicitly
-    
-    Link: http://lkml.kernel.org/r/1481573103-11329-25-git-send-email-yamada.masahiro@socionext.com
-    Signed-off-by: Masahiro Yamada <yamada.masahiro@socionext.com>
-    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
-    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
-
-commit a6ab4eff19ff52d5f1891ef919f7125bbd22b6b3
-Author: Masahiro Yamada <yamada.masahiro@socionext.com>
-Date:   Mon Feb 27 14:29:34 2017 -0800
-
-    scripts/spelling.txt: add "applys" pattern and fix typo instances
-    
-    Fix typos and add the following to the scripts/spelling.txt:
-    
-      applys||applies
-    
-    The "applyes" in drivers/video/fbdev/aty/radeon_monitor.c is a different
-    pattern but it was fixed in this commit.  The "This functions" in the
-    same line was fixed as well.
-    
-    Link: http://lkml.kernel.org/r/1481573103-11329-24-git-send-email-yamada.masahiro@socionext.com
-    Signed-off-by: Masahiro Yamada <yamada.masahiro@socionext.com>
-    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
-    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
-
-commit 2c149601001ba25b5b4e5aa9dd481d677cae15ae
-Author: Masahiro Yamada <yamada.masahiro@socionext.com>
-Date:   Mon Feb 27 14:29:31 2017 -0800
-
-    scripts/spelling.txt: add "configuartion" pattern and fix typo instances
-    
-    Fix typos and add the following to the scripts/spelling.txt:
-    
-      configuartion||configuration
-    
-    While we are here, fix the "ouput" as well in the touched hunk in
-    drivers/media/dvb-frontends/drx39xyj/drx_driver.h.
-    
-    Link: http://lkml.kernel.org/r/1481573103-11329-23-git-send-email-yamada.masahiro@socionext.com
-    Signed-off-by: Masahiro Yamada <yamada.masahiro@socionext.com>
-    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
-    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
-
-commit 03671057c3b769c0adbf9212bf695481d3f59279
-Author: Masahiro Yamada <yamada.masahiro@socionext.com>
-Date:   Mon Feb 27 14:29:28 2017 -0800
-
-    scripts/spelling.txt: add "overrided" pattern and fix typo instances
-    
-    Fix typos and add the following to the scripts/spelling.txt:
-    
-      overrided||overridden
-    
-    Link: http://lkml.kernel.org/r/1481573103-11329-22-git-send-email-yamada.masahiro@socionext.com
-    Signed-off-by: Masahiro Yamada <yamada.masahiro@socionext.com>
-    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
-    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
-
-commit 3f8b6fb7f279c769c0973431be1cd7f15e8b2755
-Author: Masahiro Yamada <yamada.masahiro@socionext.com>
-Date:   Mon Feb 27 14:29:25 2017 -0800
-
-    scripts/spelling.txt: add "comsume(r)" pattern and fix typo instances
-    
-    Fix typos and add the following to the scripts/spelling.txt:
-    
-      comsume||consume
-      comsumer||consumer
-      comsuming||consuming
-    
-    I see some variable names with this pattern, but this commit is only
-    touching comment blocks to avoid unexpected impact.
-    
-    Link: http://lkml.kernel.org/r/1481573103-11329-19-git-send-email-yamada.masahiro@socionext.com
-    Signed-off-by: Masahiro Yamada <yamada.masahiro@socionext.com>
-    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
-    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
-
-commit d7f3153e228c7eee657e9286d6209b2d403ab73b
-Author: Masahiro Yamada <yamada.masahiro@socionext.com>
-Date:   Mon Feb 27 14:29:23 2017 -0800
-
-    scripts/spelling.txt: add "initialiazation" pattern and fix typo instances
-    
-    Fix typos and add the following to the scripts/spelling.txt:
-    
-      initialiazation||initialization
-    
-    While we are here, fix the "overriden" in the touched line in
-    drivers/net/ethernet/broadcom/bnx2x/bnx2x_link.c.
-    
-    Link: http://lkml.kernel.org/r/1481573103-11329-17-git-send-email-yamada.masahiro@socionext.com
-    Signed-off-by: Masahiro Yamada <yamada.masahiro@socionext.com>
-    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
-    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
-
-commit 183b8021fc0a5fadecdf9c0ccac1f48b5c326278
-Author: Masahiro Yamada <yamada.masahiro@socionext.com>
-Date:   Mon Feb 27 14:29:20 2017 -0800
-
-    scripts/spelling.txt: add "intialization" pattern and fix typo instances
-    
-    Fix typos and add the following to the scripts/spelling.txt:
-    
-      intialization||initialization
-    
-    The "inintialization" in drivers/acpi/spcr.c is a different pattern but
-    I fixed it as well in this commit.
-    
-    Link: http://lkml.kernel.org/r/1481573103-11329-16-git-send-email-yamada.masahiro@socionext.com
-    Signed-off-by: Masahiro Yamada <yamada.masahiro@socionext.com>
-    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
-    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
-
-commit 4d39f0ac8e5aeaa5e56c2d2a0f737ac8bb826bca
-Author: Masahiro Yamada <yamada.masahiro@socionext.com>
-Date:   Mon Feb 27 14:29:17 2017 -0800
-
-    scripts/spelling.txt: add "unneded" pattern and fix typo instances
-    
-    Fix typos and add the following to the scripts/spelling.txt:
-    
-      unneded||unneeded
-    
-    Link: http://lkml.kernel.org/r/1481573103-11329-15-git-send-email-yamada.masahiro@socionext.com
-    Signed-off-by: Masahiro Yamada <yamada.masahiro@socionext.com>
-    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
-    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
-
-commit 176180c2b4ae673394b4b37474cfd3e3fd9d0c5e
-Author: Masahiro Yamada <yamada.masahiro@socionext.com>
-Date:   Mon Feb 27 14:29:14 2017 -0800
-
-    scripts/spelling.txt: add "neded" pattern and fix typo instances
-    
-    Fix typos and add the following to the scripts/spelling.txt:
-    
-      neded||needed
-    
-    While we are here, fix the "overriden", "wont", and "etc" in the same
-    hunk in drivers/media/usb/tm6000/tm6000-input.c.
-    
-    Link: http://lkml.kernel.org/r/1481573103-11329-14-git-send-email-yamada.masahiro@socionext.com
-    Signed-off-by: Masahiro Yamada <yamada.masahiro@socionext.com>
-    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
-    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
-
-commit 57366a8d0bf24181fea3e9d5b772175059914a3c
-Author: Masahiro Yamada <yamada.masahiro@socionext.com>
-Date:   Mon Feb 27 14:29:12 2017 -0800
-
-    scripts/spelling.txt: add "againt" pattern and fix typo instances
-    
-    Fix typos and add the following to the scripts/spelling.txt:
-    
-      againt||against
-    
-    While we are here, fix the "capabilites" as well in the touched hunk in
-    drivers/gpu/drm/drm_probe_helper.c.
-    
-    Link: http://lkml.kernel.org/r/1481573103-11329-13-git-send-email-yamada.masahiro@socionext.com
-    Signed-off-by: Masahiro Yamada <yamada.masahiro@socionext.com>
-    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
-    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
-
-commit b43daedc0e786e17943680dde410b553a33cd174
-Author: Masahiro Yamada <yamada.masahiro@socionext.com>
-Date:   Mon Feb 27 14:29:09 2017 -0800
-
-    scripts/spelling.txt: add "embeded" pattern and fix typo instances
-    
-    Fix typos and add the following to the scripts/spelling.txt:
-    
-      embeded||embedded
-    
-    Link: http://lkml.kernel.org/r/1481573103-11329-12-git-send-email-yamada.masahiro@socionext.com
-    Signed-off-by: Masahiro Yamada <yamada.masahiro@socionext.com>
-    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
-    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
-
-commit b564d62e67560423965c43d60249a09d8e70a27a
-Author: Masahiro Yamada <yamada.masahiro@socionext.com>
-Date:   Mon Feb 27 14:29:06 2017 -0800
-
-    scripts/spelling.txt: add "varible" pattern and fix typo instances
-    
-    Fix typos and add the following to the scripts/spelling.txt:
-    
-      varible||variable
-    
-    While we are here, tidy up the comment blocks that fit in a single line
-    for drivers/net/ethernet/intel/i40e/i40e_virtchnl_pf.c and
-    net/sctp/transport.c.
-    
-    Link: http://lkml.kernel.org/r/1481573103-11329-11-git-send-email-yamada.masahiro@socionext.com
-    Signed-off-by: Masahiro Yamada <yamada.masahiro@socionext.com>
-    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
-    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
-
-commit 4e0385dd7469d933c4adf84a617f872ca547aa07
-Author: Masahiro Yamada <yamada.masahiro@socionext.com>
-Date:   Mon Feb 27 14:29:03 2017 -0800
-
-    scripts/spelling.txt: add "efective" pattern and fix typo instances
-    
-    Fix typos and add the following to the scripts/spelling.txt:
-    
-      efective||effective
-    
-    While we are here, fix the "addres" as well in the touched line in
-    arch/openrisc/kernel/entry.S.
-    
-    Link: http://lkml.kernel.org/r/1481573103-11329-10-git-send-email-yamada.masahiro@socionext.com
-    Signed-off-by: Masahiro Yamada <yamada.masahiro@socionext.com>
-    Acked-by: Geert Uytterhoeven <geert@linux-m68k.org>
-    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
-    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
-
-commit 89d790ab31d033d67635f6362d57ea64e47708fa
-Author: Masahiro Yamada <yamada.masahiro@socionext.com>
-Date:   Mon Feb 27 14:29:01 2017 -0800
-
-    scripts/spelling.txt: add "algined" pattern and fix typo instances
-    
-    Fix typos and add the following to the scripts/spelling.txt:
-    
-      algined||aligned
-    
-    While we are here, fix the "appplication" in the touched line in
-    drivers/block/loop.c.  Also, fix the "may not naturally ..." to
-    "may not be naturally ..." in the touched line in mm/page_alloc.
-    
-    Link: http://lkml.kernel.org/r/1481573103-11329-9-git-send-email-yamada.masahiro@socionext.com
-    Signed-off-by: Masahiro Yamada <yamada.masahiro@socionext.com>
-    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
-    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
-
-commit 550116d21a656e8b5670073e586315e5a6d12f01
-Author: Masahiro Yamada <yamada.masahiro@socionext.com>
-Date:   Mon Feb 27 14:28:58 2017 -0800
-
-    scripts/spelling.txt: add "aligment" pattern and fix typo instances
-    
-    Fix typos and add the following to the scripts/spelling.txt:
-    
-      aligment||alignment
-    
-    I did not touch the "N_BYTE_ALIGMENT" macro in
-    drivers/net/wireless/realtek/rtlwifi/wifi.h to avoid unpredictable
-    impact.
-    

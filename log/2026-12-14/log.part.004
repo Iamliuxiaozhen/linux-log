@@ -1,3 +1,621 @@
+    Signed-off-by: Michael Ellerman <mpe@ellerman.id.au>
+    Link: https://lore.kernel.org/r/20220711034927.213192-2-kjain@linux.ibm.com
+
+commit db5360840f09eded71009a981084ab10a93a08d8
+Author: Kajol Jain <kjain@linux.ibm.com>
+Date:   Mon Jul 11 09:19:26 2022 +0530
+
+    powerpc/kvm: Move pmu code in kvm folder to separate file for power9 and later platforms
+    
+    File book3s_hv_p9_entry.c in powerpc/kvm folder consists of functions
+    like freeze_pmu, switch_pmu_to_guest and switch_pmu_to_host which are
+    specific to Performance Monitoring Unit(PMU) for power9 and later
+    platforms.
+    
+    For better maintenance, moving pmu related code from
+    book3s_hv_p9_entry.c to a new file called book3s_hv_p9_perf.c,
+    without any logic change.
+    Also make corresponding changes in the Makefile to include
+    book3s_hv_p9_perf.c during compilation.
+    
+    Signed-off-by: Kajol Jain <kjain@linux.ibm.com>
+    Reviewed-by: Nicholas Piggin <npiggin@gmail.com>
+    Signed-off-by: Michael Ellerman <mpe@ellerman.id.au>
+    Link: https://lore.kernel.org/r/20220711034927.213192-1-kjain@linux.ibm.com
+
+commit b8c7ee79b1a37442a910b8a313045fb9aa639911
+Author: Murilo Opsfelder Araujo <muriloo@linux.ibm.com>
+Date:   Mon Jul 11 19:36:17 2022 -0300
+
+    KVM: PPC: Book3s HV: Remove unused function kvmppc_bad_interrupt
+    
+    The commit fae5c9f3664b ("KVM: PPC: Book3S HV: remove ISA v3.0 and v3.1
+    support from P7/8 path") removed the last reference to the function.
+    
+    Fixes: fae5c9f3664b ("KVM: PPC: Book3S HV: remove ISA v3.0 and v3.1 support from P7/8 path")
+    Signed-off-by: Murilo Opsfelder Araujo <muriloo@linux.ibm.com>
+    Signed-off-by: Michael Ellerman <mpe@ellerman.id.au>
+    Link: https://lore.kernel.org/r/20220711223617.63625-3-muriloo@linux.ibm.com
+
+commit 4c9da83011c455c0791b1f5e4e84d454d4f4ae3c
+Author: Murilo Opsfelder Araujo <muriloo@linux.ibm.com>
+Date:   Mon Jul 11 19:36:16 2022 -0300
+
+    KVM: PPC: Book3S HV: Remove kvmhv_p9_[set,restore]_lpcr declarations
+    
+    The commit b1b1697ae0cc ("KVM: PPC: Book3S HV: Remove support for
+    running HPT guest on RPT host without mixed mode support") removed the
+    last references to these functions.
+    
+    Fixes: b1b1697ae0cc ("KVM: PPC: Book3S HV: Remove support for running HPT guest on RPT host without mixed mode support")
+    Signed-off-by: Murilo Opsfelder Araujo <muriloo@linux.ibm.com>
+    Signed-off-by: Michael Ellerman <mpe@ellerman.id.au>
+    Link: https://lore.kernel.org/r/20220711223617.63625-2-muriloo@linux.ibm.com
+
+commit fd97e4ad6d3b0c9fce3bca8ea8e6969d9ce7423b
+Author: Ning Qiang <sohu0106@126.com>
+Date:   Wed Jul 13 23:37:34 2022 +0800
+
+    macintosh/adb: fix oob read in do_adb_query() function
+    
+    In do_adb_query() function of drivers/macintosh/adb.c, req->data is copied
+    form userland. The parameter "req->data[2]" is missing check, the array
+    size of adb_handler[] is 16, so adb_handler[req->data[2]].original_address and
+    adb_handler[req->data[2]].handler_id will lead to oob read.
+    
+    Cc: stable <stable@kernel.org>
+    Signed-off-by: Ning Qiang <sohu0106@126.com>
+    Reviewed-by: Kees Cook <keescook@chromium.org>
+    Reviewed-by: Greg Kroah-Hartman <gregkh@linuxfoundation.org>
+    Acked-by: Benjamin Herrenschmidt <benh@kernel.crashing.org>
+    Signed-off-by: Michael Ellerman <mpe@ellerman.id.au>
+    Link: https://lore.kernel.org/r/20220713153734.2248-1-sohu0106@126.com
+
+commit 69472ffa6575e3a1c1e3324dd06395af0f63eb71
+Author: Scott Cheloha <cheloha@linux.ibm.com>
+Date:   Wed Jul 13 15:23:35 2022 -0500
+
+    watchdog/pseries-wdt: initial support for H_WATCHDOG-based watchdog timers
+    
+    PAPR v2.12 defines a new hypercall, H_WATCHDOG.  The hypercall permits
+    guest control of one or more virtual watchdog timers.  The timers have
+    millisecond granularity.  The guest is terminated when a timer
+    expires.
+    
+    This patch adds a watchdog driver for these timers, "pseries-wdt".
+    
+    pseries_wdt_probe() currently assumes the existence of only one
+    platform device and always assigns it watchdogNumber 1.  If we ever
+    expose more than one timer to userspace we will need to devise a way
+    to assign a distinct watchdogNumber to each platform device at device
+    registration time.
+    
+    Signed-off-by: Scott Cheloha <cheloha@linux.ibm.com>
+    Acked-by: Guenter Roeck <linux@roeck-us.net>
+    Signed-off-by: Michael Ellerman <mpe@ellerman.id.au>
+    Link: https://lore.kernel.org/r/20220713202335.1217647-5-cheloha@linux.ibm.com
+
+commit 578030bfe117060bf86c81aaa7b3faead4589810
+Author: Scott Cheloha <cheloha@linux.ibm.com>
+Date:   Wed Jul 13 15:23:34 2022 -0500
+
+    powerpc/pseries: register pseries-wdt device with platform bus
+    
+    PAPR v2.12 defines a new hypercall, H_WATCHDOG.  The hypercall permits
+    guest control of one or more virtual watchdog timers.
+    
+    These timers do not conform to PowerPC device conventions.  They are
+    not affixed to any extant bus, nor do they have full representation in
+    the device tree.
+    
+    As a workaround we represent them as platform devices.
+    
+    This patch registers a single platform device, "pseries-wdt", with the
+    platform bus if the FW_FEATURE_WATCHDOG flag is set.
+    
+    A driver for this device, "pseries-wdt", will be introduced in a
+    subsequent patch.
+    
+    Signed-off-by: Scott Cheloha <cheloha@linux.ibm.com>
+    Signed-off-by: Michael Ellerman <mpe@ellerman.id.au>
+    Link: https://lore.kernel.org/r/20220713202335.1217647-4-cheloha@linux.ibm.com
+
+commit 1621563ec62ff143c7b817dd5eab0884cdfaf89d
+Author: Scott Cheloha <cheloha@linux.ibm.com>
+Date:   Wed Jul 13 15:23:33 2022 -0500
+
+    powerpc/pseries: add FW_FEATURE_WATCHDOG flag
+    
+    PAPR v2.12 specifies a new optional function set, "hcall-watchdog",
+    for the /rtas/ibm,hypertas-functions property.  The presence of this
+    function set indicates support for the H_WATCHDOG hypercall.
+    
+    Check for this function set and, if present, set the new
+    FW_FEATURE_WATCHDOG flag.
+    
+    Signed-off-by: Scott Cheloha <cheloha@linux.ibm.com>
+    Signed-off-by: Michael Ellerman <mpe@ellerman.id.au>
+    Link: https://lore.kernel.org/r/20220713202335.1217647-3-cheloha@linux.ibm.com
+
+commit c6b2bd262b33aa2451f52aec2190131d1762945a
+Author: Scott Cheloha <cheloha@linux.ibm.com>
+Date:   Wed Jul 13 15:23:32 2022 -0500
+
+    powerpc/pseries: hvcall.h: add H_WATCHDOG opcode, H_NOOP return code
+    
+    PAPR v2.12 defines a new hypercall, H_WATCHDOG.  The hypercall permits
+    guest control of one or more virtual watchdog timers.
+    
+    Add the opcode for the H_WATCHDOG hypercall to hvcall.h.  While here,
+    add a definition for H_NOOP, a possible return code for H_WATCHDOG.
+    
+    Signed-off-by: Scott Cheloha <cheloha@linux.ibm.com>
+    Signed-off-by: Michael Ellerman <mpe@ellerman.id.au>
+    Link: https://lore.kernel.org/r/20220713202335.1217647-2-cheloha@linux.ibm.com
+
+commit 3041808b522031dccfbd898e520109569f039860
+Author: Harry Yoo <harry.yoo@oracle.com>
+Date:   Wed Jun 15 00:26:35 2022 +0900
+
+    mm/slab_common: move generic bulk alloc/free functions to SLOB
+    
+    Now that only SLOB use __kmem_cache_{alloc,free}_bulk(), move them to
+    SLOB. No functional change intended.
+    
+    Signed-off-by: Hyeonggon Yoo <42.hyeyoo@gmail.com>
+    Signed-off-by: Vlastimil Babka <vbabka@suse.cz>
+
+commit 2055e67bb6a8fbb6aabdb9536443688ef52456c4
+Author: Harry Yoo <harry.yoo@oracle.com>
+Date:   Wed Jun 15 00:26:34 2022 +0900
+
+    mm/sl[au]b: use own bulk free function when bulk alloc failed
+    
+    There is no benefit to call generic bulk free function when
+    kmem_cache_alloc_bulk() failed. Use own kmem_cache_free_bulk()
+    instead of generic function.
+    
+    Note that if kmem_cache_alloc_bulk() fails to allocate first object in
+    SLUB, size is zero. So allow passing size == 0 to kmem_cache_free_bulk()
+    like SLAB's.
+    
+    Signed-off-by: Hyeonggon Yoo <42.hyeyoo@gmail.com>
+    Signed-off-by: Vlastimil Babka <vbabka@suse.cz>
+
+commit e8bba72b396cef7c919c73710f3c5884521adb4e
+Author: Jianmin Lv <lvjianmin@loongson.cn>
+Date:   Wed Jul 20 18:51:32 2022 +0800
+
+    irqchip / ACPI: Introduce ACPI_IRQ_MODEL_LPIC for LoongArch
+    
+    For LoongArch, ACPI_IRQ_MODEL_LPIC is introduced, and then the
+    callback acpi_get_gsi_domain_id and acpi_gsi_to_irq_fallback are
+    implemented.
+    
+    The acpi_get_gsi_domain_id callback returns related fwnode handle
+    of irqdomain for different GSI range.
+    
+    The acpi_gsi_to_irq_fallback will create new mapping for gsi when
+    the mapping of it is not found.
+    
+    Signed-off-by: Jianmin Lv <lvjianmin@loongson.cn>
+    Signed-off-by: Marc Zyngier <maz@kernel.org>
+    Link: https://lore.kernel.org/r/1658314292-35346-14-git-send-email-lvjianmin@loongson.cn
+
+commit b2d3e3354e2a0d0e912308618ea33d0337f405c3
+Author: Huacai Chen <chenhuacai@kernel.org>
+Date:   Wed Jul 20 18:51:31 2022 +0800
+
+    irqchip: Add LoongArch CPU interrupt controller support
+    
+    LoongArch CPUINTC stands for CSR.ECFG/CSR.ESTAT and related interrupt
+    controller that described in Section 7.4 of "LoongArch Reference Manual,
+    Vol 1". For more information please refer Documentation/loongarch/irq-
+    chip-model.rst.
+    
+    LoongArch CPUINTC has 13 interrupt sources: SWI0~1, HWI0~7, IPI, TI
+    (Timer) and PCOV (PMC). IRQ mappings of HWI0~7 are configurable (can be
+    created from DT/ACPI), but IPI, TI (Timer) and PCOV (PMC) are hardcoded
+    bits, so we expose the fwnode_handle to map them, and get mapped irq
+    by irq_create_mapping when using them.
+    
+    Co-developed-by: Jianmin Lv <lvjianmin@loongson.cn>
+    Signed-off-by: Jianmin Lv <lvjianmin@loongson.cn>
+    Signed-off-by: Huacai Chen <chenhuacai@loongson.cn>
+    Signed-off-by: Marc Zyngier <maz@kernel.org>
+    Link: https://lore.kernel.org/r/1658314292-35346-13-git-send-email-lvjianmin@loongson.cn
+
+commit dd281e1a1a937ee2f13bd0db5be78e5f5b811ca7
+Author: Huacai Chen <chenhuacai@kernel.org>
+Date:   Wed Jul 20 18:51:30 2022 +0800
+
+    irqchip: Add Loongson Extended I/O interrupt controller support
+    
+    EIOINTC stands for "Extended I/O Interrupts" that described in Section
+    11.2 of "Loongson 3A5000 Processor Reference Manual". For more
+    information please refer Documentation/loongarch/irq-chip-model.rst.
+    
+    Loongson-3A5000 has 4 cores per NUMA node, and each NUMA node has an
+    EIOINTC; while Loongson-3C5000 has 16 cores per NUMA node, and each NUMA
+    node has 4 EIOINTCs. In other words, 16 cores of one NUMA node in
+    Loongson-3C5000 are organized in 4 groups, each group connects to an
+    EIOINTC. We call the "group" here as an EIOINTC node, so each EIOINTC
+    node always includes 4 cores (both in Loongson-3A5000 and Loongson-
+    3C5000).
+    
+    Co-developed-by: Jianmin Lv <lvjianmin@loongson.cn>
+    Signed-off-by: Jianmin Lv <lvjianmin@loongson.cn>
+    Signed-off-by: Huacai Chen <chenhuacai@loongson.cn>
+    Signed-off-by: Marc Zyngier <maz@kernel.org>
+    Link: https://lore.kernel.org/r/1658314292-35346-12-git-send-email-lvjianmin@loongson.cn
+
+commit 0858ed035a85c3ae79553200d2d818797cf849f5
+Author: Huacai Chen <chenhuacai@kernel.org>
+Date:   Wed Jul 20 18:51:29 2022 +0800
+
+    irqchip/loongson-liointc: Add ACPI init support
+    
+    LIOINTC stands for "Legacy I/O Interrupts" that described in Section
+    11.1 of "Loongson 3A5000 Processor Reference Manual". For more
+    information please refer Documentation/loongarch/irq-chip-model.rst.
+    
+    Co-developed-by: Jianmin Lv <lvjianmin@loongson.cn>
+    Signed-off-by: Jianmin Lv <lvjianmin@loongson.cn>
+    Signed-off-by: Huacai Chen <chenhuacai@loongson.cn>
+    Signed-off-by: Marc Zyngier <maz@kernel.org>
+    Link: https://lore.kernel.org/r/1658314292-35346-11-git-send-email-lvjianmin@loongson.cn
+
+commit 023087324000ae704cf3cfd0abf1fc30c6e0e8d5
+Author: Huacai Chen <chenhuacai@kernel.org>
+Date:   Wed Jul 20 18:51:28 2022 +0800
+
+    irqchip/loongson-pch-msi: Add ACPI init support
+    
+    PCH-PIC/PCH-MSI stands for "Interrupt Controller" that described in
+    Section 5 of "Loongson 7A1000 Bridge User Manual". For more information
+    please refer Documentation/loongarch/irq-chip-model.rst.
+    
+    Co-developed-by: Jianmin Lv <lvjianmin@loongson.cn>
+    Signed-off-by: Jianmin Lv <lvjianmin@loongson.cn>
+    Signed-off-by: Huacai Chen <chenhuacai@loongson.cn>
+    Signed-off-by: Marc Zyngier <maz@kernel.org>
+    Link: https://lore.kernel.org/r/1658314292-35346-10-git-send-email-lvjianmin@loongson.cn
+
+commit bcdd75c596c89d7925a3438fde2578ca23a62b06
+Author: Huacai Chen <chenhuacai@kernel.org>
+Date:   Wed Jul 20 18:51:27 2022 +0800
+
+    irqchip/loongson-pch-pic: Add ACPI init support
+    
+    PCH-PIC/PCH-MSI stands for "Interrupt Controller" that described in
+    Section 5 of "Loongson 7A1000 Bridge User Manual". For more information
+    please refer Documentation/loongarch/irq-chip-model.rst.
+    
+    Co-developed-by: Jianmin Lv <lvjianmin@loongson.cn>
+    Signed-off-by: Jianmin Lv <lvjianmin@loongson.cn>
+    Signed-off-by: Huacai Chen <chenhuacai@loongson.cn>
+    Signed-off-by: Marc Zyngier <maz@kernel.org>
+    Link: https://lore.kernel.org/r/1658314292-35346-9-git-send-email-lvjianmin@loongson.cn
+
+commit ee73f14ee9eb7e1a04051b303b56130c4dd6e048
+Author: Huacai Chen <chenhuacai@kernel.org>
+Date:   Wed Jul 20 18:51:26 2022 +0800
+
+    irqchip: Add Loongson PCH LPC controller support
+    
+    PCH-LPC stands for "LPC Interrupts" that described in Section 24.3 of
+    "Loongson 7A1000 Bridge User Manual". For more information please refer
+    Documentation/loongarch/irq-chip-model.rst.
+    
+    Co-developed-by: Jianmin Lv <lvjianmin@loongson.cn>
+    Signed-off-by: Jianmin Lv <lvjianmin@loongson.cn>
+    Signed-off-by: Huacai Chen <chenhuacai@loongson.cn>
+    Signed-off-by: Marc Zyngier <maz@kernel.org>
+    Link: https://lore.kernel.org/r/1658314292-35346-8-git-send-email-lvjianmin@loongson.cn
+
+commit 2dfded47da329a0dd619144a6bb43aefc13a77ba
+Author: Jianmin Lv <lvjianmin@loongson.cn>
+Date:   Wed Jul 20 18:51:25 2022 +0800
+
+    LoongArch: Prepare to support multiple pch-pic and pch-msi irqdomain
+    
+    For systems with two chipsets, there are two related pch-pic and
+    pch-msi irqdomains, each of which has the same node id as its
+    parent irqdomain. So we use a structure to mantain the relation
+    of node and it's parent irqdomain as pch irqdomin, the 'pci_segment'
+    field is only used to match the pci segment of a pci device when
+    setting msi irqdomain for the device.
+    
+    struct acpi_vector_group {
+            int node;
+            int pci_segment;
+            struct irq_domain *parent;
+    };
+    
+    The field 'pci_segment' and 'node' are initialized from MCFG, and
+    the parent irqdomain driver will set field 'parent' by matching same
+    'node'.
+    
+    Signed-off-by: Jianmin Lv <lvjianmin@loongson.cn>
+    Signed-off-by: Marc Zyngier <maz@kernel.org>
+    Link: https://lore.kernel.org/r/1658314292-35346-7-git-send-email-lvjianmin@loongson.cn
+
+commit cd057667585411fbecc0c140727177d7d707c63a
+Author: Jianmin Lv <lvjianmin@loongson.cn>
+Date:   Wed Jul 20 18:51:24 2022 +0800
+
+    LoongArch: Use ACPI_GENERIC_GSI for gsi handling
+    
+    For LoongArch, generic gsi code(driver/acpi/irq.c) can be
+    reused after following patchs:
+    
+    APCI: irq: Add support for multiple GSI domains
+    ACPI: irq: Allow acpi_gsi_to_irq() to have an arch-specific fallback
+    
+    So, config ACPI_GENERIC_GSI for LoongArch with removing the gsi code
+    in arch directory.
+    
+    Signed-off-by: Jianmin Lv <lvjianmin@loongson.cn>
+    Signed-off-by: Marc Zyngier <maz@kernel.org>
+    Link: https://lore.kernel.org/r/1658314292-35346-6-git-send-email-lvjianmin@loongson.cn
+
+commit d319a299f4066685a787cfb89ad36fd78bb830ed
+Author: Jianmin Lv <lvjianmin@loongson.cn>
+Date:   Wed Jul 20 18:51:23 2022 +0800
+
+    genirq/generic_chip: Export irq_unmap_generic_chip
+    
+    Some irq controllers have to re-implement a private version for
+    irq_generic_chip_ops, because they have a different xlate to translate
+    hwirq. Export irq_unmap_generic_chip to allow reusing in drivers.
+    
+    Signed-off-by: Jianmin Lv <lvjianmin@loongson.cn>
+    Signed-off-by: Marc Zyngier <maz@kernel.org>
+    Link: https://lore.kernel.org/r/1658314292-35346-5-git-send-email-lvjianmin@loongson.cn
+
+commit 744b9a0c3c8334d705dea6af3645ea30d597c360
+Author: Marc Zyngier <maz@kernel.org>
+Date:   Wed Jul 20 18:51:22 2022 +0800
+
+    ACPI: irq: Allow acpi_gsi_to_irq() to have an arch-specific fallback
+    
+    It appears that the generic version of acpi_gsi_to_irq() doesn't
+    fallback to establishing a mapping if there is no pre-existing
+    one while the x86 version does.
+    
+    While arm64 seems unaffected by it, LoongArch is relying on the x86
+    behaviour. In an effort to prevent new architectures from reinventing
+    the proverbial wheel, provide an optional callback that the arch code
+    can set to restore the x86 behaviour.
+    
+    Hopefully we can eventually get rid of this in the future once
+    the expected behaviour has been clarified.
+    
+    Reported-by: Jianmin Lv <lvjianmin@loongson.cn>
+    Signed-off-by: Marc Zyngier <maz@kernel.org>
+    Signed-off-by: Jianmin Lv <lvjianmin@loongson.cn>
+    Tested-by: Hanjun Guo <guohanjun@huawei.com>
+    Reviewed-by: Hanjun Guo <guohanjun@huawei.com>
+    Link: https://lore.kernel.org/r/1658314292-35346-4-git-send-email-lvjianmin@loongson.cn
+
+commit 7327b16f5f56741960e11ae4d7ef0ffdff5fd252
+Author: Marc Zyngier <maz@kernel.org>
+Date:   Wed Jul 20 18:51:21 2022 +0800
+
+    APCI: irq: Add support for multiple GSI domains
+    
+    In an unfortunate departure from the ACPI spec, the LoongArch
+    architecture split its GSI space across multiple interrupt
+    controllers.
+    
+    In order to be able to reuse the core code and prevent
+    architectures from reinventing an already square wheel, offer
+    the arch code the ability to register a dispatcher function
+    that will return the domain fwnode for a given GSI.
+    
+    The ARM GIC drivers are updated to support this (with a single
+    domain, as intended).
+    
+    Signed-off-by: Marc Zyngier <maz@kernel.org>
+    Cc: Hanjun Guo <guohanjun@huawei.com>
+    Cc: Lorenzo Pieralisi <lorenzo.pieralisi@arm.com>
+    Signed-off-by: Jianmin Lv <lvjianmin@loongson.cn>
+    Tested-by: Hanjun Guo <guohanjun@huawei.com>
+    Reviewed-by: Hanjun Guo <guohanjun@huawei.com>
+    Link: https://lore.kernel.org/r/1658314292-35346-3-git-send-email-lvjianmin@loongson.cn
+
+commit af6a1cfa6859dab4a843ea07f1c2f04938f1715b
+Author: Marc Zyngier <maz@kernel.org>
+Date:   Wed Jul 20 18:51:20 2022 +0800
+
+    LoongArch: Provisionally add ACPICA data structures
+    
+    The LoongArch architecture is using ACPI, but the spec containing
+    the required updates still is in an unreleased state.
+    
+    Instead of preventing the inclusion of the IRQ support into the
+    kernel, add the missing bits to the arch-specific parts of
+    the ACPICA support.
+    
+    Once the ACPICA bits are updated to the version that supports
+    LoongArch, these bits can eventually be removed.
+    
+    Signed-off-by: Marc Zyngier <maz@kernel.org>
+    Signed-off-by: Jianmin Lv <lvjianmin@loongson.cn>
+    Link: https://lore.kernel.org/r/1658314292-35346-2-git-send-email-lvjianmin@loongson.cn
+
+commit 9b31e60800d8fa69027baf9ec7f03a0c5b145079
+Author: Florian Fainelli <f.fainelli@gmail.com>
+Date:   Fri Jul 15 11:55:49 2022 -0700
+
+    tools: Fixed MIPS builds due to struct flock re-definition
+    
+    Building perf for MIPS failed after 9f79b8b72339 ("uapi: simplify
+    __ARCH_FLOCK{,64}_PAD a little") with the following error:
+    
+      CC
+    /home/fainelli/work/buildroot/output/bmips/build/linux-custom/tools/perf/trace/beauty/fcntl.o
+    In file included from
+    ../../../../host/mipsel-buildroot-linux-gnu/sysroot/usr/include/asm/fcntl.h:77,
+                     from ../include/uapi/linux/fcntl.h:5,
+                     from trace/beauty/fcntl.c:10:
+    ../include/uapi/asm-generic/fcntl.h:188:8: error: redefinition of
+    'struct flock'
+     struct flock {
+            ^~~~~
+    In file included from ../include/uapi/linux/fcntl.h:5,
+                     from trace/beauty/fcntl.c:10:
+    ../../../../host/mipsel-buildroot-linux-gnu/sysroot/usr/include/asm/fcntl.h:63:8:
+    note: originally defined here
+     struct flock {
+            ^~~~~
+    
+    This is due to the local copy under
+    tools/include/uapi/asm-generic/fcntl.h including the toolchain's kernel
+    headers which already define 'struct flock' and define
+    HAVE_ARCH_STRUCT_FLOCK to future inclusions make a decision as to
+    whether re-defining 'struct flock' is appropriate or not.
+    
+    Make sure what do not re-define 'struct flock'
+    when HAVE_ARCH_STRUCT_FLOCK is already defined.
+    
+    Fixes: 9f79b8b72339 ("uapi: simplify __ARCH_FLOCK{,64}_PAD a little")
+    Signed-off-by: Florian Fainelli <f.fainelli@gmail.com>
+    Reviewed-by: Christoph Hellwig <hch@lst.de>
+    [arnd: sync with include/uapi/asm-generic/fcntl.h as well]
+    Signed-off-by: Arnd Bergmann <arnd@arndb.de>
+
+commit a6a468f50d6a1fa20bcd023f286713d243f5025d
+Author: Mark Brown <broonie@kernel.org>
+Date:   Thu Jul 7 11:36:32 2022 +0100
+
+    arm64/hwcap: Support FEAT_EBF16
+    
+    The v9.2 feature FEAT_EBF16 provides support for an extended BFloat16 mode.
+    Allow userspace to discover system support for this feature by adding a
+    hwcap for it.
+    
+    Signed-off-by: Mark Brown <broonie@kernel.org>
+    Reviewed-by: Catalin Marinas <catalin.marinas@arm.com>
+    Link: https://lore.kernel.org/r/20220707103632.12745-4-broonie@kernel.org
+    Signed-off-by: Will Deacon <will@kernel.org>
+
+commit 60c868eff2bc59656ff449258d30da23adae544a
+Author: Mark Brown <broonie@kernel.org>
+Date:   Thu Jul 7 11:36:31 2022 +0100
+
+    arm64/cpufeature: Store elf_hwcaps as a bitmap rather than unsigned long
+    
+    When we added support for AT_HWCAP2 we took advantage of the fact that we
+    have limited hwcaps to the low 32 bits and stored it along with AT_HWCAP
+    in a single unsigned integer. Thanks to the ever expanding capabilities of
+    the architecture we have now allocated all 64 of the bits in an unsigned
+    long so in preparation for adding more hwcaps convert elf_hwcap to be a
+    bitmap instead, with 64 bits allocated to each AT_HWCAP.
+    
+    There should be no functional change from this patch.
+    
+    Signed-off-by: Mark Brown <broonie@kernel.org>
+    Reviewed-by: Catalin Marinas <catalin.marinas@arm.com>
+    Link: https://lore.kernel.org/r/20220707103632.12745-3-broonie@kernel.org
+    Signed-off-by: Will Deacon <will@kernel.org>
+
+commit d3e4a9d30804a78387bfcb383371209417e05c9a
+Author: Mark Brown <broonie@kernel.org>
+Date:   Thu Jul 7 11:36:30 2022 +0100
+
+    arm64/hwcap: Document allocation of upper bits of AT_HWCAP
+    
+    The top two bits of AT_HWCAP are reserved for use by glibc and the rest of
+    the top 32 bits are being kept unallocated for potential use by glibc.
+    Document this in the header.
+    
+    Signed-off-by: Mark Brown <broonie@kernel.org>
+    Acked-by: Catalin Marinas <catalin.marinas@arm.com>
+    Acked-by: Szabolcs Nagy <szabolcs.nagy@arm.com>
+    Link: https://lore.kernel.org/r/20220707103632.12745-2-broonie@kernel.org
+    Signed-off-by: Will Deacon <will@kernel.org>
+
+commit 44484fa8eedf1c6e8f23ba2675b266abdd170a6e
+Merge: e5ec6a251338 7b66dfcc6e1e
+Author: David S. Miller <davem@davemloft.net>
+Date:   Wed Jul 20 11:13:54 2022 +0100
+
+    Merge tag 'linux-can-fixes-for-5.19-20220720' of git://git.kernel.org/pub/scm/linux/kernel/git/mkl/linux-can
+    
+    Marc Kleine-Budde says:
+    
+    ====================
+    this is a pull request of 2 patches for net/master.
+    
+    The first patch is by me and fixes the detection of the mcp251863 in
+    the mcp251xfd driver.
+    
+    The last patch is by Liang He and adds a missing of_node_put() in the
+    rcar_canfd driver.
+    ====================
+    
+    Signed-off-by: David S. Miller <davem@davemloft.net>
+
+commit 5fb859f79f4f49d9df16bac2b3a84a6fa3aaccf1
+Author: Alex Elder <elder@kernel.org>
+Date:   Tue Jul 19 09:18:55 2022 -0500
+
+    net: ipa: initialize ring indexes to 0
+    
+    When a GSI channel is initially allocated, and after it has been
+    reset, the hardware assumes its ring index is 0.  And although we
+    do initialize channels this way, the comments in the IPA code don't
+    really explain this.  For event rings, it doesn't matter what value
+    we use initially, so using 0 is just fine.
+    
+    Add some information about the assumptions made by hardware above
+    the definition of the gsi_ring structure in "gsi.h".
+    
+    Zero the index field for all rings (channel and event) when the ring
+    is allocated.  As a result, that function initializes all fields in
+    the structure.
+    
+    Stop zeroing the index the top of gsi_channel_program().  Initially
+    we'll use the index value set when the channel ring was allocated.
+    And we'll explicitly zero the index value in gsi_channel_reset()
+    before programming the hardware, adding a comment explaining why
+    it's required.
+    
+    For event rings, use the index initialized by gsi_ring_alloc()
+    rather than 0 when ringing the doorbell in gsi_evt_ring_program().
+    (It'll still be zero, but we won't assume that to be the case.)
+    
+    Use a local variable in gsi_evt_ring_program() that represents the
+    address of the event ring's ring structure.
+    
+    Signed-off-by: Alex Elder <elder@linaro.org>
+    Signed-off-by: David S. Miller <davem@davemloft.net>
+
+commit e5ec6a2513383fe2ecc2ee3b5f51d97acbbcd4d8
+Author: Ido Schimmel <idosch@nvidia.com>
+Date:   Tue Jul 19 15:26:26 2022 +0300
+
+    mlxsw: spectrum_router: Fix IPv4 nexthop gateway indication
+    
+    mlxsw needs to distinguish nexthops with a gateway from connected
+    nexthops in order to write the former to the adjacency table of the
+    device. The check used to rely on the fact that nexthops with a gateway
+    have a 'link' scope whereas connected nexthops have a 'host' scope. This
+    is no longer correct after commit 747c14307214 ("ip: fix dflt addr
+    selection for connected nexthop").
+    
+    Fix that by instead checking the address family of the gateway IP. This
+    is a more direct way and also consistent with the IPv6 counterpart in
+    mlxsw_sp_rt6_is_gateway().
+    
+    Cc: stable@vger.kernel.org
+    Fixes: 747c14307214 ("ip: fix dflt addr selection for connected nexthop")
+    Fixes: 597cfe4fc339 ("nexthop: Add support for IPv4 nexthops")
+    Signed-off-by: Ido Schimmel <idosch@nvidia.com>
+    Reviewed-by: Amit Cohen <amcohen@nvidia.com>
+    Reviewed-by: Nicolas Dichtel <nicolas.dichtel@6wind.com>
+    Reviewed-by: David Ahern <dsahern@kernel.org>
     Signed-off-by: David S. Miller <davem@davemloft.net>
 
 commit c0f47c2822aadeb8b2829f3e4c3792f184c7be33
@@ -2303743,598 +2304361,3 @@ Date:   Mon Mar 15 13:20:11 2021 +0000
 
     arm64: mte: Add asynchronous mode support
     
-    MTE provides an asynchronous mode for detecting tag exceptions. In
-    particular instead of triggering a fault the arm64 core updates a
-    register which is checked by the kernel after the asynchronous tag
-    check fault has occurred.
-    
-    Add support for MTE asynchronous mode.
-    
-    The exception handling mechanism will be added with a future patch.
-    
-    Note: KASAN HW activates async mode via kasan.mode kernel parameter.
-    The default mode is set to synchronous.
-    The code that verifies the status of TFSR_EL1 will be added with a
-    future patch.
-    
-    Cc: Will Deacon <will@kernel.org>
-    Reviewed-by: Catalin Marinas <catalin.marinas@arm.com>
-    Reviewed-by: Andrey Konovalov <andreyknvl@google.com>
-    Acked-by: Andrey Konovalov <andreyknvl@google.com>
-    Tested-by: Andrey Konovalov <andreyknvl@google.com>
-    Signed-off-by: Vincenzo Frascino <vincenzo.frascino@arm.com>
-    Link: https://lore.kernel.org/r/20210315132019.33202-2-vincenzo.frascino@arm.com
-    Signed-off-by: Catalin Marinas <catalin.marinas@arm.com>
-
-commit fa9f5d0e0b45a06802f7cb3afed237be6066821e
-Author: Arnd Bergmann <arnd@arndb.de>
-Date:   Mon Mar 22 11:43:33 2021 +0100
-
-    iwlegacy: avoid -Wempty-body warning
-    
-    There are a couple of warnings in this driver when building with W=1:
-    
-    drivers/net/wireless/intel/iwlegacy/common.c: In function 'il_power_set_mode':
-    drivers/net/wireless/intel/iwlegacy/common.c:1195:60: error: suggest braces around empty body in an 'if' statement [-Werror=empty-body]
-     1195 |                                 il->chain_noise_data.state);
-          |                                                            ^
-    drivers/net/wireless/intel/iwlegacy/common.c: In function 'il_do_scan_abort':
-    drivers/net/wireless/intel/iwlegacy/common.c:1343:57: error: suggest braces around empty body in an 'else' statement [-Werror=empty-body]
-    
-    Change the empty debug macros to no_printk(), which avoids the
-    warnings and adds useful format string checks.
-    
-    Signed-off-by: Arnd Bergmann <arnd@arndb.de>
-    Acked-by: Stanislaw Gruszka <stf_xl@wp.pl>
-    Signed-off-by: Kalle Valo <kvalo@codeaurora.org>
-    Link: https://lore.kernel.org/r/20210322104343.948660-3-arnd@kernel.org
-
-commit 670d9e53886c942b7f29c475b2b494278e586921
-Author: Lorenzo Bianconi <lorenzo@kernel.org>
-Date:   Sun Feb 28 19:23:09 2021 +0100
-
-    mt7601u: enable TDLS support
-    
-    Notify mac80211 the mt7601u chipset support 802.11 TDLS. The feature has
-    been tested with a mt7610u peer.
-    
-    Signed-off-by: Lorenzo Bianconi <lorenzo@kernel.org>
-    Acked-by: Jakub Kicinski <kuba@kernel.org>
-    Signed-off-by: Kalle Valo <kvalo@codeaurora.org>
-    Link: https://lore.kernel.org/r/8f9fd662cdbbb70ba896f1bea80e696b15011d3f.1614536496.git.lorenzo@kernel.org
-
-commit 87fce88658ba047ae62e83497d3f3c5dc22fa6f9
-Author: Colin Ian King <colin.i.king@gmail.com>
-Date:   Thu Feb 25 18:32:41 2021 +0000
-
-    mt7601u: fix always true expression
-    
-    Currently the expression ~nic_conf1 is always true because nic_conf1
-    is a u16 and according to 6.5.3.3 of the C standard the ~ operator
-    promotes the u16 to an integer before flipping all the bits. Thus
-    the top 16 bits of the integer result are all set so the expression
-    is always true.  If the intention was to flip all the bits of nic_conf1
-    then casting the integer result back to a u16 is a suitabel fix.
-    
-    Interestingly static analyzers seem to thing a bitwise ! should be
-    used instead of ~ for this scenario, so I think the original intent
-    of the expression may need some extra consideration.
-    
-    Addresses-Coverity: ("Logical vs. bitwise operator")
-    Fixes: c869f77d6abb ("add mt7601u driver")
-    Signed-off-by: Colin Ian King <colin.king@canonical.com>
-    Acked-by: Jakub Kicinski <kubakici@wp.pl>
-    Signed-off-by: Kalle Valo <kvalo@codeaurora.org>
-    Link: https://lore.kernel.org/r/20210225183241.1002129-1-colin.king@canonical.com
-
-commit c9eaee0c2ec6b1002044fb698cdfb5d9ef4ed28c
-Author: Dan Carpenter <error27@gmail.com>
-Date:   Mon Mar 15 12:23:37 2021 +0300
-
-    rtw88: Fix an error code in rtw_debugfs_set_rsvd_page()
-    
-    The sscanf() function returns the number of matches (0 or 1 in this
-    case).  It doesn't return error codes.  We should return -EINVAL if the
-    string is invalid
-    
-    Fixes: c376c1fc87b7 ("rtw88: add h2c command in debugfs")
-    Signed-off-by: Dan Carpenter <dan.carpenter@oracle.com>
-    Signed-off-by: Kalle Valo <kvalo@codeaurora.org>
-    Link: https://lore.kernel.org/r/YE8nmatMDBDDWkjq@mwanda
-
-commit 4517f811258d81a4666a7d0228a774dfbdb1e4fd
-Author: Ching-Te Ku <ku920601@realtek.com>
-Date:   Fri Mar 19 13:42:18 2021 +0800
-
-    rtw88: coex: fix A2DP stutters while WL busy + WL scan
-    
-    While WL scan, WL is more high priority than BT. The packets from AP
-    will be a big interference to A2DP. It will lead to A2DP stutters. Stop
-    answering CTS to AP to decrease AP's packets Tx while WL scan + WL busy.
-    Enable BT AFH feature to make BT leave away from WL channel.
-    
-    Desired BT firmware BT-COEX version: 0x1c
-    Desired WL firmware version: 9.9.x
-    
-    Signed-off-by: Ching-Te Ku <ku920601@realtek.com>
-    Signed-off-by: Ping-Ke Shih <pkshih@realtek.com>
-    Signed-off-by: Kalle Valo <kvalo@codeaurora.org>
-    Link: https://lore.kernel.org/r/20210319054218.3319-8-pkshih@realtek.com
-
-commit 7ae7784ec2a812c07d2ca91a6538ef2470154fb6
-Author: Po-Hao Huang <phhuang@realtek.com>
-Date:   Fri Mar 19 13:42:16 2021 +0800
-
-    rtw88: 8822c: add LC calibration for RTL8822C
-    
-    Fix power tracking issue by replacing unnecessary IQ calibration
-    with LC calibration.
-    When thermal difference exceeds limitation, let RF circuit adjsut
-    its characteristic to fit in current environment.
-    
-    Signed-off-by: Po-Hao Huang <phhuang@realtek.com>
-    Signed-off-by: Ping-Ke Shih <pkshih@realtek.com>
-    Signed-off-by: Kalle Valo <kvalo@codeaurora.org>
-    Link: https://lore.kernel.org/r/20210319054218.3319-6-pkshih@realtek.com
-
-commit a08398833ec22a245c6386a8688ccbec10f03363
-Author: Zong-Zhe Yang <kevin_yang@realtek.com>
-Date:   Fri Mar 19 13:42:15 2021 +0800
-
-    rtw88: 8822c: update tx power limit table to RF v40.1
-    
-    update tx power limits to RF v40 and apply fix on FCC's channel 12 and 13,
-    so change the patch level to 1.
-    
-    Signed-off-by: Zong-Zhe Yang <kevin_yang@realtek.com>
-    Signed-off-by: Ping-Ke Shih <pkshih@realtek.com>
-    Signed-off-by: Kalle Valo <kvalo@codeaurora.org>
-    Link: https://lore.kernel.org/r/20210319054218.3319-5-pkshih@realtek.com
-
-commit 76325506e8111ed013ff9d1f9e86bf015bda234d
-Author: Zong-Zhe Yang <kevin_yang@realtek.com>
-Date:   Fri Mar 19 13:42:14 2021 +0800
-
-    rtw88: fix DIG min setting
-    
-    DIG min is expected to be set according to chip. And actually we assigned
-    it under each chip information. However, we didn't use the setting when we
-    did DIG process. It is unexpected, so we fix it.
-    
-    Signed-off-by: Zong-Zhe Yang <kevin_yang@realtek.com>
-    Signed-off-by: Ping-Ke Shih <pkshih@realtek.com>
-    Signed-off-by: Kalle Valo <kvalo@codeaurora.org>
-    Link: https://lore.kernel.org/r/20210319054218.3319-4-pkshih@realtek.com
-
-commit 7b33ec8b93c9fa401a8fcd92ebde3129a1beb844
-Author: Zong-Zhe Yang <kevin_yang@realtek.com>
-Date:   Fri Mar 19 13:42:12 2021 +0800
-
-    rtw88: add flush hci support
-    
-    Though mac queue flushing has been supported, sometimes data may be waiting
-    on interface from host to chip. If it occurs, there may still be data that
-    flows into mac just after we do flush. To avoid that, we add the hci part
-    of flushing.
-    
-    Signed-off-by: Zong-Zhe Yang <kevin_yang@realtek.com>
-    Signed-off-by: Ping-Ke Shih <pkshih@realtek.com>
-    Signed-off-by: Kalle Valo <kvalo@codeaurora.org>
-    Link: https://lore.kernel.org/r/20210319054218.3319-2-pkshih@realtek.com
-
-commit 5dcbe7e3862dfc89d219f37a9ed5e53944fa13c2
-Author: Heiko Stuebner <heiko@sntech.de>
-Date:   Wed Mar 24 13:22:35 2021 +0100
-
-    arm64: dts: rockchip: move mmc aliases to board dts on rk3399
-    
-    As suggested by Arnd Bergmann, the newly added mmc aliases
-    should be board specific, so move them from the general dtsi
-    to the individual boards.
-    
-    Suggested-by: Arnd Bergmann <arnd@kernel.org>
-    Signed-off-by: Heiko Stuebner <heiko.stuebner@theobroma-systems.com>
-    Link: https://lore.kernel.org/r/20210324122235.1059292-7-heiko@sntech.de
-
-commit 751a78a8bd25ac2634baa19f6f918912360fba93
-Author: Heiko Stuebner <heiko@sntech.de>
-Date:   Wed Mar 24 13:22:34 2021 +0100
-
-    arm64: dts: rockchip: move mmc aliases to board dts on rk3368
-    
-    As suggested by Arnd Bergmann, the newly added mmc aliases
-    should be board specific, so move them from the general dtsi
-    to the individual boards.
-    
-    Suggested-by: Arnd Bergmann <arnd@kernel.org>
-    Signed-off-by: Heiko Stuebner <heiko.stuebner@theobroma-systems.com>
-    Link: https://lore.kernel.org/r/20210324122235.1059292-6-heiko@sntech.de
-
-commit 28869aa53506a12d98f6e5ff54b051400be1c2bf
-Author: Heiko Stuebner <heiko@sntech.de>
-Date:   Wed Mar 24 13:22:33 2021 +0100
-
-    arm64: dts: rockchip: move mmc aliases to board dts on rk3328
-    
-    As suggested by Arnd Bergmann, the newly added mmc aliases
-    should be board specific, so move them from the general dtsi
-    to the individual boards.
-    
-    Suggested-by: Arnd Bergmann <arnd@kernel.org>
-    Signed-off-by: Heiko Stuebner <heiko.stuebner@theobroma-systems.com>
-    Link: https://lore.kernel.org/r/20210324122235.1059292-5-heiko@sntech.de
-
-commit 3f6c22987c0bdfb42b497e346d77b6cdaed55de3
-Author: Heiko Stuebner <heiko@sntech.de>
-Date:   Wed Mar 24 13:22:32 2021 +0100
-
-    arm64: dts: rockchip: move mmc aliases to board dts on rk3308
-    
-    As suggested by Arnd Bergmann, the newly added mmc aliases
-    should be board specific, so move them from the general dtsi
-    to the individual boards.
-    
-    Suggested-by: Arnd Bergmann <arnd@kernel.org>
-    Signed-off-by: Heiko Stuebner <heiko.stuebner@theobroma-systems.com>
-    Link: https://lore.kernel.org/r/20210324122235.1059292-4-heiko@sntech.de
-
-commit 78b8513b763c121d0ac5ed8fef3188ea065913bb
-Author: Heiko Stuebner <heiko@sntech.de>
-Date:   Wed Mar 24 13:22:31 2021 +0100
-
-    arm64: dts: rockchip: move mmc aliases to board dts on px30
-    
-    As suggested by Arnd Bergmann, the newly added mmc aliases
-    should be board specific, so move them from the general dtsi
-    to the individual boards.
-    
-    For the Engicam-boards this means a split as the core
-    boards contains the emmc while the commit baseboard handles
-    sdmmc and sdio.
-    
-    Suggested-by: Arnd Bergmann <arnd@kernel.org>
-    Signed-off-by: Heiko Stuebner <heiko.stuebner@theobroma-systems.com>
-    Link: https://lore.kernel.org/r/20210324122235.1059292-3-heiko@sntech.de
-
-commit e89db2b4c706b9ca1293e7025ef5e8730b5d1b5b
-Author: Heiko Stuebner <heiko@sntech.de>
-Date:   Wed Mar 24 13:22:30 2021 +0100
-
-    ARM: dts: rockchip: move rv1108 mmcx aliases to board dts files
-    
-    As suggested by Arnd Bergmann, mmc-aliases are supposed to be
-    board-specific, so move the newly added general aliases to
-    the board-level on rv1108-based boards.
-    
-    Suggested-by: Arnd Bergmann <arnd@kernel.org>
-    Signed-off-by: Heiko Stuebner <heiko.stuebner@theobroma-systems.com>
-    Link: https://lore.kernel.org/r/20210324122235.1059292-2-heiko@sntech.de
-
-commit 23a52b0dfebf8b9ae44829c561c3d82d8b9c48e3
-Author: Heiko Stuebner <heiko@sntech.de>
-Date:   Wed Mar 24 13:22:29 2021 +0100
-
-    ARM: dts: rockchip: move rk322x mmcx aliases to board dts files
-    
-    As suggested by Arnd Bergmann, mmc-aliases are supposed to be
-    board-specific, so move the newly added general aliases to
-    the board-level on rk322x-based boards.
-    
-    Suggested-by: Arnd Bergmann <arnd@kernel.org>
-    Signed-off-by: Heiko Stuebner <heiko.stuebner@theobroma-systems.com>
-    Link: https://lore.kernel.org/r/20210324122235.1059292-1-heiko@sntech.de
-
-commit 96f4f6809beec1bb2338e1aeac408e6a733f8135
-Author: Alexandru Elisei <alexandru.elisei@arm.com>
-Date:   Fri Apr 9 16:21:54 2021 +0100
-
-    KVM: arm64: Don't advertise FEAT_SPE to guests
-    
-    Even though KVM sets up MDCR_EL2 to trap accesses to the SPE buffer and
-    sampling control registers and to inject an undefined exception, the
-    presence of FEAT_SPE is still advertised in the ID_AA64DFR0_EL1 register,
-    if the hardware supports it. Getting an undefined exception when accessing
-    a register usually happens for a hardware feature which is not implemented,
-    and indeed this is how PMU emulation is handled when the virtual machine
-    has been created without the KVM_ARM_VCPU_PMU_V3 feature. Let's be
-    consistent and never advertise FEAT_SPE, because KVM doesn't have support
-    for emulating it yet.
-    
-    Signed-off-by: Alexandru Elisei <alexandru.elisei@arm.com>
-    Signed-off-by: Marc Zyngier <maz@kernel.org>
-    Link: https://lore.kernel.org/r/20210409152154.198566-3-alexandru.elisei@arm.com
-
-commit 13611bc80d3da162aaf32b01ceffc804e027d406
-Author: Alexandru Elisei <alexandru.elisei@arm.com>
-Date:   Fri Apr 9 16:21:53 2021 +0100
-
-    KVM: arm64: Don't print warning when trapping SPE registers
-    
-    KVM sets up MDCR_EL2 to trap accesses to the SPE buffer and sampling
-    control registers and it relies on the fact that KVM injects an undefined
-    exception for unknown registers. This mechanism of injecting undefined
-    exceptions also prints a warning message for the host kernel; for example,
-    when a guest tries to access PMSIDR_EL1:
-    
-    [    2.691830] kvm [142]: Unsupported guest sys_reg access at: 80009e78 [800003c5]
-    [    2.691830]  { Op0( 3), Op1( 0), CRn( 9), CRm( 9), Op2( 7), func_read },
-    
-    This is unnecessary, because KVM has explicitly configured trapping of
-    those registers and is well aware of their existence. Prevent the warning
-    by adding the SPE registers to the list of registers that KVM emulates.
-    The access function will inject the undefined exception.
-    
-    Signed-off-by: Alexandru Elisei <alexandru.elisei@arm.com>
-    Signed-off-by: Marc Zyngier <maz@kernel.org>
-    Link: https://lore.kernel.org/r/20210409152154.198566-2-alexandru.elisei@arm.com
-
-commit 46094049a49be777f12a9589798f7c70b90cd03f
-Author: Tudor Ambarus <tudor.ambarus@linaro.org>
-Date:   Fri Apr 2 11:20:30 2021 +0300
-
-    Revert "mtd: spi-nor: macronix: Add support for mx25l51245g"
-    
-    This reverts commit 04b8edad262eec0d153005973dfbdd83423c0dcb.
-    
-    mx25l51245g and mx66l51235l have the same flash ID. The flash
-    detection returns the first entry in the flash_info array that
-    matches the flash ID that was read, thus for the 0xc2201a ID,
-    mx25l51245g was always hit, introducing a regression for
-    mx66l51235l.
-    
-    If one wants to differentiate the flash names, a better fix would be
-    to differentiate between the two at run-time, depending on SFDP,
-    and choose the correct name from a list of flash names, depending on
-    the SFDP differentiator.
-    
-    Fixes: 04b8edad262e ("mtd: spi-nor: macronix: Add support for mx25l51245g")
-    Signed-off-by: Tudor Ambarus <tudor.ambarus@microchip.com>
-    Acked-by: Pratyush Yadav <p.yadav@ti.com>
-    Cc: stable@vger.kernel.org
-    Link: https://lore.kernel.org/r/20210402082031.19055-2-tudor.ambarus@microchip.com
-
-commit be94215be1ab19e5d38f50962f611c88d4bfc83a
-Author: Xiang Chen <chenxiang66@hisilicon.com>
-Date:   Thu Apr 1 15:34:46 2021 +0800
-
-    mtd: spi-nor: core: Fix an issue of releasing resources during read/write
-    
-    If rmmod the driver during read or write, the driver will release the
-    resources which are used during read or write, so it is possible to
-    refer to NULL pointer.
-    
-    Use the testcase "mtd_debug read /dev/mtd0 0xc00000 0x400000 dest_file &
-    sleep 0.5;rmmod spi_hisi_sfc_v3xx.ko", the issue can be reproduced in
-    hisi_sfc_v3xx driver.
-    
-    To avoid the issue, fill the interface _get_device and _put_device of
-    mtd_info to grab the reference to the spi controller driver module, so
-    the request of rmmod the driver is rejected before read/write is finished.
-    
-    Fixes: b199489d37b2 ("mtd: spi-nor: add the framework for SPI NOR")
-    Signed-off-by: Xiang Chen <chenxiang66@hisilicon.com>
-    Signed-off-by: Yicong Yang <yangyicong@hisilicon.com>
-    Signed-off-by: Tudor Ambarus <tudor.ambarus@microchip.com>
-    Tested-by: Michael Walle <michael@walle.cc>
-    Tested-by: Tudor Ambarus <tudor.ambarus@microchip.com>
-    Reviewed-by: Michael Walle <michael@walle.cc>
-    Cc: stable@vger.kernel.org
-    Link: https://lore.kernel.org/r/1617262486-4223-1-git-send-email-yangyicong@hisilicon.com
-
-commit 31d8df9f4ae540bee25ca963a8c8b6847867a3d0
-Merge: aa87e31757e8 a503d1628c9c
-Author: Greg Kroah-Hartman <gregkh@linuxfoundation.org>
-Date:   Sun Apr 11 08:53:17 2021 +0200
-
-    Merge tag 'mhi-for-v5.13' of git://git.kernel.org/pub/scm/linux/kernel/git/mani/mhi into char-misc-next
-    
-    Manivannan writes:
-    
-    MHI changes for v5.13
-    
-    core:
-    
-    - Added support for Flash Programmer execution environment which allows the
-      host machine (like x86) to flash the modem firmware to NAND or eMMC in the
-      modem. The MHI bus will expose EDL channels (34, 35) and then the opensource
-      QDL tool [1] can be used to flash the firmware from the host.
-    - Added an internal helper for polling the MHI registers with a retry interval.
-      This helper is used now to poll for the MHI ready state in MHI STATUS
-      register.
-    - Various fixes for issues found during the bringup of SDX24/SDX55 based Quectel
-      and Telit modems.
-    - Updates to the Execution environment handling for proper downloading of the
-      AMSS image from SBL (Secondary Bootloader) mode.
-    - Added support for sending STOP channel command to the MHI device and also made
-      changes to the MHI core for proper handling of stop and restart.
-    - Fixed the runtime_pm handling in the core by forcing the device to be in wake
-      mode until TX completion and allowing it to suspend for RX.
-    - Added sanity checks for values read from the device to avoid crash if those
-      are corrupted somehow.
-    - Fixed warnings generated by sparse (W=2)
-    - Couple of kernel doc cleanups in mhi.h
-    
-    pci_generic:
-    
-    - Added support for runtime PM and generic PM
-    - Added Firehose channels for flashing the firmware
-    - Added support for modems such as Quectel EM1XXGR-L, SDX24, SDX65, Foxconn
-      T99W175 exposing relevant channels.
-    
-    [1] https://git.linaro.org/landing-teams/working/qualcomm/qdl.git
-    
-    * tag 'mhi-for-v5.13' of git://git.kernel.org/pub/scm/linux/kernel/git/mani/mhi: (49 commits)
-      bus: mhi: fix typo in comments for struct mhi_channel_config
-      bus: mhi: core: Fix shadow declarations
-      bus: mhi: pci_generic: Constify mhi_controller_config struct definitions
-      bus: mhi: pci_generic: Introduce Foxconn T99W175 support
-      bus: mhi: core: Sanity check values from remote device before use
-      bus: mhi: pci_generic: Add FIREHOSE channels
-      bus: mhi: pci_generic: Implement PCI shutdown callback
-      bus: mhi: Improve documentation on channel transfer setup APIs
-      bus: mhi: core: Remove __ prefix for MHI channel unprepare function
-      bus: mhi: core: Check channel execution environment before issuing reset
-      bus: mhi: core: Clear configuration from channel context during reset
-      bus: mhi: core: Hold device wake for channel update commands
-      bus: mhi: core: Update debug messages to use client device
-      bus: mhi: core: Improvements to the channel handling state machine
-      bus: mhi: core: Clear context for stopped channels from remove()
-      bus: mhi: core: Allow sending the STOP channel command
-      bus: mhi: pci_generic: Add SDX65 based modem support
-      bus: mhi: core: Remove pre_init flag used for power purposes
-      bus: mhi: pm: reduce PM state change verbosity
-      bus: mhi: core: Fix MHI runtime_pm behavior
-      ...
-
-commit aa87e31757e82f686bb07544a2dec845bd700e5e
-Merge: 19ab233989d0 b575a7673e3d
-Author: Greg Kroah-Hartman <gregkh@linuxfoundation.org>
-Date:   Sun Apr 11 08:52:09 2021 +0200
-
-    Merge tag 'misc-habanalabs-next-2021-04-10' of https://git.kernel.org/pub/scm/linux/kernel/git/ogabbay/linux into char-misc-next
-    
-    Oded writes:
-    
-    This tag contains habanalabs driver changes for v5.13:
-    
-    - Add support to reset device after the user closes the file descriptor.
-      Because we support a single user, we can reset the device (if needs to)
-      after a user closes its file descriptor to make sure the device is in
-      idle and clean state for the next user.
-    
-    - Add a new feature to allow the user to wait on interrupt. This is needed
-      for future ASICs
-    
-    - Replace GFP_ATOMIC with GFP_KERNEL wherever possible and add code to
-      support failure of allocating with GFP_ATOMIC.
-    
-    - Update code to support the latest firmware image:
-      - More security features are done in the firmware
-      - Remove hard-coded assumptions and replace them with values that are
-        sent to the firmware on loading.
-      - Print device unusable error
-      - Reset device in case the communication between driver and firmware
-        gets out of sync.
-      - Support new PCI device ids for secured GAUDI.
-    
-    - Expose current power draw through the INFO IOCTL.
-    
-    - Support resetting the device upon a request from the BMC (through F/W).
-    
-    - Always use only a single MSI in GAUDI, due to H/W limitation.
-    
-    - Improve data-path code by taking out code from spinlock protection.
-    
-    - Allow user to specify custom timeout per Command Submission.
-    
-    - Some enhancements to debugfs.
-    
-    - Various minor changes and improvements.
-    
-    * tag 'misc-habanalabs-next-2021-04-10' of https://git.kernel.org/pub/scm/linux/kernel/git/ogabbay/linux: (41 commits)
-      habanalabs: print f/w boot unknown error
-      habanalabs: update to latest F/W communication header
-      habanalabs/gaudi: skip iATU if F/W security is enabled
-      habanalabs/gaudi: derive security status from pci id
-      habanalabs: move dram scrub to free sequence
-      habanalabs: send dynamic msi-x indexes to f/w
-      habanalabs/gaudi: clear QM errors only if not in stop_on_err mode
-      habanalabs: support DEVICE_UNUSABLE error indication from FW
-      habanalabs: use strscpy instead of sprintf and strlcpy
-      habanalabs: remove the store jobs array from CS IOCTL
-      habanalabs/gaudi: add debugfs to DMA from the device
-      habanalabs/gaudi: sync stream add protection to SOB reset flow
-      habanalabs: add custom timeout flag per cs
-      habanalabs: improve utilization calculation
-      habanalabs: support legacy and new pll indexes
-      habanalabs: move relevant datapath work outside cs lock
-      habanalabs: avoid soft lockup bug upon mapping error
-      habanalabs/gaudi: Update async events header
-      habanalabs/gaudi: unsecure TPC cfg status registers
-      habanalabs/gaudi: always use single-msi mode
-      ...
-
-commit 1b9e18de8d43bf798622cc365f99b41f180b446f
-Author: Fabio Aiuto <fabioaiuto83@gmail.com>
-Date:   Sat Apr 10 16:20:38 2021 +0200
-
-    staging: rtl8723bs: remove more empty if blocks after DBG_8192C deletion
-    
-    remove more empty if-blocks after DBG_8192C deletion.
-    
-    Reported-by: kernel test robot <lkp@intel.com>
-    Signed-off-by: Fabio Aiuto <fabioaiuto83@gmail.com>
-    Link: https://lore.kernel.org/r/99b111d2bac822b9dc7ff6e1cfd3d3efc62ef836.1618064275.git.fabioaiuto83@gmail.com
-    Signed-off-by: Greg Kroah-Hartman <gregkh@linuxfoundation.org>
-
-commit d6b08255f8fb0084ea78f8358b529d6d27e9c103
-Author: Fabio Aiuto <fabioaiuto83@gmail.com>
-Date:   Sat Apr 10 16:20:37 2021 +0200
-
-    staging: rtl8723bs: remove more unnecessary parentheses
-    
-    remove more unnecessary parentheses after
-    DBG_8192C deletion.
-    
-    Signed-off-by: Fabio Aiuto <fabioaiuto83@gmail.com>
-    Link: https://lore.kernel.org/r/c730d2719cb2ed385dd55811d6e205c6c31f2355.1618064275.git.fabioaiuto83@gmail.com
-    Signed-off-by: Greg Kroah-Hartman <gregkh@linuxfoundation.org>
-
-commit 1e95e1e49aee7305e110e999d5314bc7116c02c2
-Author: Fabio Aiuto <fabioaiuto83@gmail.com>
-Date:   Sat Apr 10 16:20:36 2021 +0200
-
-    staging: rtl8723bs: fix comparison to true issue
-    
-    fix following post-commit hook checkpatch issue:
-    
-    CHECK: Using comparison to true is error prone
-    136: FILE: drivers/staging/rtl8723bs/os_dep/ioctl_cfg80211.c:
-    2497:
-    +                       if (psta->dot8021xalg != 1 ||
-            psta->bpairwise_key_installed == true) {
-    
-    Signed-off-by: Fabio Aiuto <fabioaiuto83@gmail.com>
-    Link: https://lore.kernel.org/r/680d86950d760003a694f8880c0a912a9d815a5e.1618064275.git.fabioaiuto83@gmail.com
-    Signed-off-by: Greg Kroah-Hartman <gregkh@linuxfoundation.org>
-
-commit 05c19e212a5d46c40ec0542d68bb1b2814c87af0
-Author: Fabio Aiuto <fabioaiuto83@gmail.com>
-Date:   Sat Apr 10 16:20:35 2021 +0200
-
-    staging: rtl8723bs: remove empty else block in os_dep/ioctl_cfg80211.c
-    
-    remove empty else-block
-    
-    Signed-off-by: Fabio Aiuto <fabioaiuto83@gmail.com>
-    Link: https://lore.kernel.org/r/1bee993834410c2c11a6799e1868589efc1334f6.1618064275.git.fabioaiuto83@gmail.com
-    Signed-off-by: Greg Kroah-Hartman <gregkh@linuxfoundation.org>
-
-commit 279fa77760fb621694769cdde27f7bd54e686a95
-Author: Fabio Aiuto <fabioaiuto83@gmail.com>
-Date:   Sat Apr 10 16:20:34 2021 +0200
-
-    staging: rtl8723bs: remove unnecessary parentheses in os_dep/ioctl_cfg80211.c
-    
-    fix following post-commit hook checkpatch issue:
-    
-    WARNING: braces {} are not necessary for single statement blocks
-    94: FILE: drivers/staging/rtl8723bs/os_dep/ioctl_cfg80211.c:1225:
-    +               if (pwdev_priv->scan_request->wiphy == pwdev_priv->rtw_wdev->wiphy)
-                    {
-                            cfg80211_scan_done(pwdev_priv->scan_request, &info);
-                    }
-    
-    Signed-off-by: Fabio Aiuto <fabioaiuto83@gmail.com>
-    Link: https://lore.kernel.org/r/fabc590b9f74f687cc0f7ea978577f0357df2974.1618064275.git.fabioaiuto83@gmail.com
-    Signed-off-by: Greg Kroah-Hartman <gregkh@linuxfoundation.org>
-
-commit 5bb62a191be0ee516bb5314554fa14498d9eba53
-Author: Fabio Aiuto <fabioaiuto83@gmail.com>
-Date:   Sat Apr 10 16:20:33 2021 +0200
-
-    staging: rtl8723bs: put constant on the right side of a test in os_dep/ioctl_cfg80211.c
-    
-    fix following post-commit hook checkpatch issue:
-    
-    CHECK: Comparison to NULL could be written "psta"

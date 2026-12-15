@@ -1,3 +1,50 @@
+commit 9e74372f2d5d53703018ea93805f0f3315399193
+Merge: 741be8d29b7e dd909128b1cd
+Author: Linus Torvalds <torvalds@linux-foundation.org>
+Date:   Tue Dec 15 08:13:42 2026 -0800
+
+    Merge tag 'fsverity-fix-for-linus' of git://git.kernel.org/pub/scm/fs/fsverity/linux
+    
+    Pull fsverity fix from Eric Biggers:
+     "Fix race conditions between FS_IOC_ENABLE_VERITY and various other
+      ioctls (which can cause filesystem errors or corruption) by holding
+      the inode lock while building the Merkle tree.
+    
+      FS_IOC_ENABLE_VERITY was originally designed to need the lock only at
+      the beginning and end. However, there are too many races that were
+      overlooked and are hard to fix in any other way. XFS's upcoming
+      fsverity support would have added more as well"
+    
+    * tag 'fsverity-fix-for-linus' of git://git.kernel.org/pub/scm/fs/fsverity/linux:
+      fsverity: Hold inode lock while building the Merkle tree
+
+commit 741be8d29b7ed4f9410ff8e70589e93b816f150a
+Merge: 0c2bc7e77f8a 4d74498026f8
+Author: Linus Torvalds <torvalds@linux-foundation.org>
+Date:   Mon Dec 14 08:15:40 2026 -0800
+
+    Merge tag 'for_linus' of git://git.kernel.org/pub/scm/linux/kernel/git/mst/vhost
+    
+    Pull virtio fixes from Michael Tsirkin:
+     "A bunch of vdpa fixes, in particular for a regression that made it in
+      -rc. Plus a couple of fixes for very old vhost/virtio bugs, but the
+      fixes themselves seem rather obvious"
+    
+    * tag 'for_linus' of git://git.kernel.org/pub/scm/linux/kernel/git/mst/vhost:
+      nvdimm: virtio_pmem: reset the device if nvdimm_bus_register() fails
+      vhost-vdpa: use vma_lookup() in vhost_vdpa_va_map()
+      vhost-vdpa: reject zero-size unmap
+      vduse: drop the stale v1 member from vduse_iotlb_entry_v2's doc
+      vduse: don't set VM_IO on the domain file mapping
+      vduse: reject imports backed by VDUSE domain files
+      vdpa/mlx5: Don't flush the workqueue under reslock
+      vdpa/mlx5: Increase the maximum virtqueue size
+      vdpa/mlx5: Fix error cleanup when VQ setup fails in .dev_add
+      vdpa/mlx5: Bound the KLM count of the user MR
+      vhost/net: Fix receive queue test in busy poll
+      virtio_balloon: submit reported pages as individual buffers
+      virtio_ring: add virtqueue_enable_cb_delayed_max
+
 commit 0c2bc7e77f8a46125d6da37a048612fe7dd4be24
 Author: Linus Torvalds <torvalds@linux-foundation.org>
 Date:   Sun Dec 13 14:02:06 2026 -0800
@@ -2218,6 +2265,62 @@ Date:   Tue Dec 8 19:26:48 2026 +0100
     Reviewed-by: Christian Gmeiner <cgmeiner@igalia.com>
     Link: https://patch.msgid.link/20261208-etnaviv-rpm-reset-v2-1-fb986c0c611a@baylibre.com
     Signed-off-by: Christian Gmeiner <cgmeiner@igalia.com>
+
+commit dd909128b1cd7866516c8e1874f849d2d441a0bb
+Author: Eric Biggers <ebiggers@kernel.org>
+Date:   Wed Dec 9 15:17:45 2026 -0800
+
+    fsverity: Hold inode lock while building the Merkle tree
+    
+    FS_IOC_ENABLE_VERITY drops i_rwsem while building the Merkle tree,
+    relying on deny_write_access() to keep the file from changing.
+    
+    However, that doesn't exclude operations that take i_rwsem without
+    needing a writable fd.  Some of these are available to the file owner
+    (or, in the case of F2FS_IOC_SET_PIN_FILE, to anyone who can open the
+    file) and interfere with enabling verity:
+    
+    - On ext4, clearing EXT4_EXTENTS_FL on a small file converts it to
+      indirect block mapping.  Yet, enabling verity still completes.  The
+      next time the inode is loaded, EXT4_ERROR_INODE() is called, which can
+      remount the filesystem read-only or panic.
+    
+    - On f2fs, F2FS_COMPR_FL or F2FS_IOC_SET_PIN_FILE can be set on a file
+      that has no blocks allocated yet.  That flips its compression or
+      pinning state while the Merkle tree is being written.
+    
+    Also, ext4 and f2fs write the Merkle tree using buffered writes to the
+    pagecache.  That isn't safe without i_rwsem; e.g., concurrently changing
+    EXT4_JOURNAL_DATA_FL can corrupt the journal or the tree.
+    
+    Fix this by holding i_rwsem from ->begin_enable_verity() through
+    ->end_enable_verity().
+    
+    Since ->read_iter() takes i_rwsem for read for O_DIRECT on ext4 and
+    btrfs, read the file data using filemap_read() instead of
+    __kernel_read().  Note: a side effect is that these internal reads no
+    longer generate fsnotify access events or count towards I/O stats.
+    
+    This reverses the original decision not to hold i_rwsem during the
+    build.  chmod, chown, unlink, O_DIRECT reads, etc. on the file will now
+    wait -- possibly long enough to trigger hung task warnings on very large
+    files.  That risk is accepted: correctness requires the lock, and
+    enabling verity is rare and normally done on files not otherwise in use.
+    
+    A concurrent FS_IOC_ENABLE_VERITY on the same file no longer fails with
+    EBUSY, but rather waits on the lock (killably) then fails with EEXIST
+    (or continues on, if the first call failed).  This breaks xfstest
+    generic/572, which tests the EBUSY case and will need to be updated; it
+    isn't known to break any real users.  The now-unreachable EBUSY checks
+    in the filesystems will be removed by later commits.
+    
+    Fixes: 3fda4c617e84 ("fs-verity: implement FS_IOC_ENABLE_VERITY ioctl")
+    Link: https://lore.kernel.org/r/20261209073318.GJ2380@sol
+    Cc: stable@vger.kernel.org
+    Reviewed-by: Christoph Hellwig <hch@lst.de>
+    Reviewed-by: Andrey Albershteyn <aalbersh@kernel.org>
+    Link: https://patch.msgid.link/20261209231745.53819-1-ebiggers@kernel.org
+    Signed-off-by: Eric Biggers <ebiggers@kernel.org>
 
 commit 17e6e84b2d0a9fe8d44fb3bf491cfea0729ebc19
 Merge: 7da4f133091d 870d766e7558
@@ -18601,6 +18704,23 @@ Date:   Fri Dec 4 09:34:34 2026 -0500
     [tj: Converted the rq locking to scoped_guard(task_rq_lock).]
     Signed-off-by: Tejun Heo <tj@kernel.org>
 
+commit 4d74498026f88e542cee8d8f95d6dacd8815e03c
+Author: Yuho Choi <oss.patchbox@gmail.com>
+Date:   Thu Dec 3 05:07:44 2026 +0000
+
+    nvdimm: virtio_pmem: reset the device if nvdimm_bus_register() fails
+    
+    init_vq() enables the request queue on the device. If
+    nvdimm_bus_register() then fails, probe deletes the queue without
+    resetting the device, so the queue stays enabled and the next probe of
+    the device fails in setup_vq() with -ENOENT. Reset the device before
+    deleting the queue, as the later error path and remove() do.
+    
+    Fixes: 6e84200c0a29 ("virtio-pmem: Add virtio pmem driver")
+    Signed-off-by: Yuho Choi <oss.patchbox@gmail.com>
+    Signed-off-by: Michael S. Tsirkin <mst@redhat.com>
+    Message-ID: <20261203050747.1683432-2-oss.patchbox@gmail.com>
+
 commit 9b62aa64ed00237526f4ac67358d742e192c7a00
 Author: Michail Andreas Michalopoulos <mike.michalo@gmail.com>
 Date:   Thu Dec 3 22:50:13 2026 +0100
@@ -21271,6 +21391,449 @@ Date:   Thu Nov 26 09:37:55 2026 +0100
     Signed-off-by: Jure Rebernik <jure.rebernik@luxonis.com>
     Link: https://patch.msgid.link/20261126083755.1530514-1-jure.rebernik@luxonis.com
     Signed-off-by: Paolo Abeni <pabeni@redhat.com>
+
+commit bce99a83cb7e1165a2020bf8afcd1ea375d0ebcf
+Author: Fang Xieyan <fangxy@xiaopeng.com>
+Date:   Tue Dec 1 17:17:22 2026 +0800
+
+    vhost-vdpa: use vma_lookup() in vhost_vdpa_va_map()
+    
+    find_vma() returns the first VMA whose vm_end is past the address and
+    says nothing about vm_start.  When uaddr lies in an unmapped gap,
+    vhost_vdpa_va_map() uses that VMA anyway: uaddr - vma->vm_start
+    wraps in u64 arithmetic, so map_file->offset becomes a file offset
+    that belongs to no VMA, and map_size counts the gap towards it.
+    
+    Measured on v7.4-rc5: a request whose uaddr lies in a gap below a
+    file-backed VMA reaches the parent as dma_map with
+    offset=0xfffffffffffff000, and vhost_vdpa_map() has already added the
+    range to the IOTLB at that point, so the address space ends up
+    mapping bytes that no VMA backs.
+    
+    Use vma_lookup(), which returns a VMA only when it holds the address:
+    unmapped bytes then fail the request with -EINVAL, as they do on the
+    physical address path, where pin_user_pages() cannot pin what no VMA
+    covers.  When the first lookup fails, map_iova is still iova, so the
+    rollback calls vhost_vdpa_unmap() with size 0: that is what the
+    previous patch of this series closes.
+    
+    Fixes: d8945ec41120 ("vdpa: Support transferring virtual addressing during DMA mapping")
+    Cc: stable@vger.kernel.org
+    Link: https://lore.kernel.org/all/20261126072414.97199-1-fangxy@xiaopeng.com/
+    Suggested-by: Jiaming Fan <fan.jiaming@hotmail.com>
+    Signed-off-by: Fang Xieyan <fangxy@xiaopeng.com>
+    Signed-off-by: Michael S. Tsirkin <mst@redhat.com>
+    Message-ID: <20261201091722.46805-3-fangxy@xiaopeng.com>
+
+commit bae294990b2e58def6427b01d6eab60407f912d2
+Author: xiongweimin <xiongweimin@kylinos.cn>
+Date:   Tue Dec 1 17:17:21 2026 +0800
+
+    vhost-vdpa: reject zero-size unmap
+    
+    Reject unmap requests with size == 0 to prevent iova + size - 1
+    from underflowing to U64_MAX, which would incorrectly unmap the
+    entire IOTLB range.
+    
+    This fix also covers the error rollback path in vhost_vdpa_va_map:
+    when the first VMA lookup fails, map_iova equals iova, resulting
+    in a zero-size unmap that would otherwise clear the whole IOTLB.
+    
+    [Fang Xieyan: acbf36deb53d ("vdpa: invalidate DMA mappings before
+     releasing memory") made vhost_vdpa_unmap() return an int and
+     moved the set_map branch below the range calculation, so the
+     guard returns 0 now and sits after the declarations.  Added the
+     Fixes tag.  No other change.]
+    
+    Fixes: 4c8cf31885f6 ("vhost: introduce vDPA-based backend")
+    Link: https://lore.kernel.org/all/20260716030238.124368-1-xiongwm2026@163.com/
+    Acked-by: Eugenio Pérez <eperezma@redhat.com>
+    Signed-off-by: xiongweimin <xiongweimin@kylinos.cn>
+    Signed-off-by: Fang Xieyan <fangxy@xiaopeng.com>
+    Signed-off-by: Michael S. Tsirkin <mst@redhat.com>
+    Message-ID: <20261201091722.46805-2-fangxy@xiaopeng.com>
+
+commit 49b8ffc7fffb8e7e6887055945ad7acb07de6d89
+Author: Nikolai Dokutovich <ndokutovich@gmail.com>
+Date:   Sun Nov 29 04:41:20 2026 +0300
+
+    vduse: drop the stale v1 member from vduse_iotlb_entry_v2's doc
+    
+    The structure used to embed struct vduse_iotlb_entry as member v1.  The
+    fields were flattened into vduse_iotlb_entry_v2 later, but the
+    kernel-doc still lists @v1.
+    
+    Fixes: ebcff9dacaf2 ("vduse: avoid adding implicit padding")
+    Signed-off-by: Nikolai Dokutovich <ndokutovich@gmail.com>
+    Signed-off-by: Michael S. Tsirkin <mst@redhat.com>
+    Message-ID: <20261129014121.57356-1-ndokutovich@gmail.com>
+
+commit f3e12529c8f662d5b29e82615b66fc86ed73997d
+Author: chenglong ma <longpareto@gmail.com>
+Date:   Wed Dec 2 09:15:18 2026 +0800
+
+    vduse: don't set VM_IO on the domain file mapping
+    
+    Commit bb2e6f166547 ("vduse: fix VA/PA confusion in the coherent page
+    fault path") set VM_IO on the domain file mapping so that
+    vhost_vdpa_va_map() would skip it.
+    
+    Commit 99fd6bf43d5d ("mm/vma: enforce that mm-managed mappings may not
+    set VMA_IO_BIT") disallows VM_IO on mappings managed by the MM. On
+    v7.4-rc2, mmap() on the VDUSE domain file triggers WARN_ON_ONCE() and
+    returns -EINVAL, so VDUSE userspace cannot access the mapping.
+    
+    Drop VM_IO to restore mmap(). This relies on "vduse: reject imports
+    backed by VDUSE domain files" to keep VDUSE domain files out of imported
+    mappings. The coherent page fault handler checks that each entry is
+    backed by the faulting domain's own file.
+    
+    Fixes: bb2e6f166547 ("vduse: fix VA/PA confusion in the coherent page fault path")
+    Cc: stable@vger.kernel.org # requires "vduse: reject imports backed by VDUSE domain files"
+    Reported-by: Lorenzo Stoakes (ARM) <ljs@kernel.org>
+    Closes: https://lore.kernel.org/r/awWOpS3HR_2FTN3I@gremlin
+    Suggested-by: Lorenzo Stoakes (ARM) <ljs@kernel.org>
+    Reviewed-by: Lorenzo Stoakes (ARM) <ljs@kernel.org>
+    Signed-off-by: chenglong ma <longpareto@gmail.com>
+    Signed-off-by: Michael S. Tsirkin <mst@redhat.com>
+    Message-ID: <388b521bc7ce839edcabc01c0998fee0711e6e17.1796141756.git.longpareto@gmail.com>
+
+commit cf7ce6432cb0c48d3c86c3bf017ce4757674a38f
+Author: chenglong ma <longpareto@gmail.com>
+Date:   Wed Dec 2 09:14:16 2026 +0800
+
+    vduse: reject imports backed by VDUSE domain files
+    
+    vduse_domain_set_map() rejects the target domain's own file by comparing
+    file pointers. Sashiko pointed out that once VDUSE domain mappings can
+    be imported through vhost-vdpa, this check would allow one domain to
+    take a reference to another domain's file. Two domains could then keep
+    each other's files alive.
+    
+    All VDUSE domain files use the same file operations. Compare the file
+    operations at import time to reject any VDUSE domain file before taking
+    a reference.
+    
+    Link: https://lore.kernel.org/r/sashiko-outbox-234880@kernel.org
+    Signed-off-by: chenglong ma <longpareto@gmail.com>
+    Acked-by: Lorenzo Stoakes (ARM) <ljs@kernel.org>
+    Signed-off-by: Michael S. Tsirkin <mst@redhat.com>
+    Message-ID: <8c051ac47f91aa3c6583ab306b9b48f39c4a75d2.1796141756.git.longpareto@gmail.com>
+
+commit 13fabb4426578993ab4b1947c30f62549a249894
+Author: Dragos Tatulea <dtatulea@nvidia.com>
+Date:   Mon Nov 23 15:56:46 2026 +0200
+
+    vdpa/mlx5: Don't flush the workqueue under reslock
+    
+    The control VQ work (mlx5_cvq_kick_handler()) runs on mvdev->wq and
+    takes reslock. Device reset and the error path of .set_status take
+    reslock and then call unregister_link_notifier() which flushes the same
+    workqueue. A deadlock occurs if a CVQ kick arrives just before the reset
+    for the CVQ work.
+    
+    Lockdep caught this when QEMU quits (pkill qemu) and closes the
+    vhost-vdpa device:
+    
+     ======================================================
+     WARNING: possible circular locking dependency detected
+     ------------------------------------------------------
+     qemu-system-x86/5785 is trying to acquire lock:
+     ff110001cd292940 ((wq_completion)mlx5_vdpa_wq){+.+.}-{0:0}, at: touch_wq_lockdep_map+0x7a/0x180
+    
+     but task is already holding lock:
+     ff11000136eb4928 (&ndev->reslock){+.+.}-{4:4}, at: mlx5_vdpa_compat_reset+0xed/0x760 [mlx5_vdpa]
+    
+     which lock already depends on the new lock.
+    
+     the existing dependency chain (in reverse order) is:
+    
+     -> #2 (&ndev->reslock){+.+.}-{4:4}:
+            lock_acquire+0x126/0x330
+            down_write+0x87/0x1d0
+            mlx5_cvq_kick_handler+0xb1/0x1180 [mlx5_vdpa]
+            process_one_work+0x8df/0x1660
+            worker_thread+0x62c/0x1030
+            kthread+0x377/0x490
+            ret_from_fork+0x4d7/0x720
+            ret_from_fork_asm+0x11/0x20
+    
+     -> #1 ((work_completion)(&ndev->cvq_ent.work)){+.+.}-{0:0}:
+            lock_acquire+0x126/0x330
+            process_one_work+0x874/0x1660
+            worker_thread+0x62c/0x1030
+            kthread+0x377/0x490
+            ret_from_fork+0x4d7/0x720
+            ret_from_fork_asm+0x11/0x20
+    
+     -> #0 ((wq_completion)mlx5_vdpa_wq){+.+.}-{0:0}:
+            check_prev_add+0xe8/0xdb0
+            __lock_acquire+0x1801/0x23e0
+            lock_acquire+0x126/0x330
+            touch_wq_lockdep_map+0x93/0x180
+            __flush_workqueue+0xed/0x1090
+            unregister_link_notifier+0x10c/0x170 [mlx5_vdpa]
+            mlx5_vdpa_compat_reset+0xfe/0x760 [mlx5_vdpa]
+            mlx5_vdpa_reset+0x15/0x30 [mlx5_vdpa]
+            _compat_vdpa_reset+0x29b/0x3b0 [vhost_vdpa]
+            vhost_vdpa_release+0x16f/0x380 [vhost_vdpa]
+            __fput+0x36a/0xaa0
+            task_work_run+0x111/0x1f0
+            do_exit+0x7ba/0x2590
+            do_group_exit+0xb8/0x250
+            get_signal+0x1f46/0x2020
+            arch_do_signal_or_restart+0x79/0x4a0
+            exit_to_user_mode_loop+0xbe/0x450
+            do_syscall_64+0x257/0x4f0
+            entry_SYSCALL_64_after_hwframe+0x4b/0x53
+    
+     other info that might help us debug this:
+    
+     Chain exists of:
+       (wq_completion)mlx5_vdpa_wq --> (work_completion)(&ndev->cvq_ent.work) --> &ndev->reslock
+    
+      Possible unsafe locking scenario:
+    
+            CPU0                    CPU1
+            ----                    ----
+       lock(&ndev->reslock);
+                                    lock((work_completion)(&ndev->cvq_ent.work));
+                                    lock(&ndev->reslock);
+       lock((wq_completion)mlx5_vdpa_wq);
+    
+      *** DEADLOCK ***
+    
+     locks held by qemu-system-x86/5785: 3, last CPU#9:
+      #0: ff1100021d7c2068 (&dev->mutex#3){+.+.}-{4:4}, at: vhost_vdpa_release+0x4b/0x380 [vhost_vdpa]
+      #1: ff11000136eb44c8 (&vdev->cf_lock){++++}-{4:4}, at: _compat_vdpa_reset+0x16b/0x3b0 [vhost_vdpa]
+      #2: ff11000136eb4928 (&ndev->reslock){+.+.}-{4:4}, at: mlx5_vdpa_compat_reset+0xed/0x760 [mlx5_vdpa]
+    
+    vhost_vdpa_release() resets the device before stopping the kick
+    handlers, so CVQ kicks can still be queued while the reset runs.
+    
+    The fix is to move unregister_link_notifier() calls outside of
+    reslock. The function doesn't need the reslock.
+    
+    Fixes: c384c2401eed ("vdpa/mlx5: Avoid losing link state updates")
+    Cc: stable@vger.kernel.org
+    Signed-off-by: Dragos Tatulea <dtatulea@nvidia.com>
+    Acked-by: Eugenio Pérez <eperezma@redhat.com>
+    Signed-off-by: Michael S. Tsirkin <mst@redhat.com>
+    Message-ID: <20261123135646.3962652-5-dtatulea@nvidia.com>
+
+commit a58dcd2348ca95acac3cf49a1e217ff83e78c81b
+Author: Dragos Tatulea <dtatulea@nvidia.com>
+Date:   Mon Nov 23 15:56:45 2026 +0200
+
+    vdpa/mlx5: Increase the maximum virtqueue size
+    
+    mlx5_vdpa has always advertised a maximum virtqueue size of 256 through
+    .get_vq_num_max(), while accepting any queue size in .set_vq_num(). The
+    hardware handles larger rings just fine and users have been running with
+    1024-entry queues (e.g. QEMU's virtio-net rx_queue_size/tx_queue_size)
+    since the driver was introduced.
+    
+    The commit in the fixes tag vhost-vdpa enforces the advertised maximum
+    on VHOST_SET_VRING_NUM, so configuring a 1024-entry queue fails with
+    -EINVAL.
+    
+    Advertise 1024 which is the max that qemu uses today. The device itself
+    supports more but doesn't advertise it in any way.
+    
+    The Fixes tag points at the vhost-vdpa commit rather than at the driver
+    because that is where the mismatch became user visible. It also keeps
+    this change out of trees without the vhost enforcement, where virtio-vdpa
+    would otherwise start creating 1024-entry rings instead of 256.
+    
+    Fixes: ccb1dc7c527f ("vhost/vdpa: reject VRING_NUM larger than device max")
+    Cc: stable@vger.kernel.org
+    Signed-off-by: Dragos Tatulea <dtatulea@nvidia.com>
+    Acked-by: Eugenio Pérez <eperezma@redhat.com>
+    Signed-off-by: Michael S. Tsirkin <mst@redhat.com>
+    Message-ID: <20261123135646.3962652-4-dtatulea@nvidia.com>
+
+commit a26b96820b36e81688631374f94a7077dafc21c5
+Author: Dragos Tatulea <dtatulea@nvidia.com>
+Date:   Mon Nov 23 15:56:44 2026 +0200
+
+    vdpa/mlx5: Fix error cleanup when VQ setup fails in .dev_add
+    
+    When setup_vq_resources() fails in mlx5_vdpa_dev_add(), e.g. because the
+    firmware rejects the provisioned features (HOST_TSO4/6 without CSUM),
+    the error path unregisters the vdpa device first and then keeps using
+    it:
+    
+    - _vdpa_unregister_device() drops the last reference to the device, so
+      mlx5_vdpa_free() runs and ndev is freed.
+    - destroy_workqueue(mvdev->wq) then reads the freed ndev.
+    - put_device() on the freed device underflows the refcount:
+    
+      refcount_t: underflow; use-after-free.
+      WARNING: lib/refcount.c:28 at refcount_warn_saturate+0x59/0x90
+      Call Trace:
+       mlx5_vdpa_dev_add+0x3e0/0x760 [mlx5_vdpa]
+       vdpa_nl_cmd_dev_add_set_doit+0x362/0x440 [vdpa]
+       ...
+    
+    - mgtdev->ndev is left pointing to the freed ndev, so every following
+      "vdpa dev add" on this management device fails with -ENOSPC.
+    
+    mlx5_vdpa_dev_del() already does the cleanup properly so use that. Just
+    make sure that an extra reference is taken during the call to avoid
+    _vdpa_unregister_device() from freeing the device under us.
+    
+    Fixes: ffb1aae43ed5 ("vdpa/mlx5: Pre-create hardware VQs at vdpa .dev_add time")
+    Cc: stable@vger.kernel.org
+    Signed-off-by: Dragos Tatulea <dtatulea@nvidia.com>
+    Acked-by: Eugenio Pérez <eperezma@redhat.com>
+    Signed-off-by: Michael S. Tsirkin <mst@redhat.com>
+    Message-ID: <20261123135646.3962652-3-dtatulea@nvidia.com>
+
+commit 8ce544de43bf4fe732a9d45f1fbc98ef77b3a34a
+Author: Vladimir Petrzhikovskii <vladimir@dfb.sh>
+Date:   Fri Nov 20 14:23:44 2026 +0100
+
+    vdpa/mlx5: Bound the KLM count of the user MR
+    
+    create_user_mr() builds one indirect MKey that covers the whole vhost
+    IOTLB. It fills each gap between two mappings with null KLMs, one per
+    GiB, and never checks the total number of KLMs against the device
+    limit, MLX5_CAP_GEN(log_max_klm_list_size).
+    
+    With a virtio-IOMMU the guest chooses the IOVAs: the VMM (QEMU)
+    forwards each map the guest makes to the vhost-vDPA device. If the
+    guest maps one page at IOVA 0 and one at IOVA 2^58, the driver needs
+    more than 2^28 KLMs. create_indirect_key() computes the buffer size in
+    an int, which overflows: the driver allocates 336 bytes, and
+    fill_indir() then writes 16 bytes per KLM, 4 GiB in total, far past
+    the end of the buffer.
+    
+    For a huge gap the count is also wrong: the number of null KLMs of one
+    gap does not fit in the int that holds it, and rounding the gap up to
+    whole GiB wraps.
+    
+    Refuse a map that needs more KLMs than the device supports, or more
+    than fit in a CREATE_MKEY command, before any key is created. A normal
+    guest is unaffected: memory at 0-3 GiB and 4-68 GiB needs 68 KLMs.
+    
+    Found by an LLM code review agent auditing vhost-vDPA backends. We have
+    no mlx5 hardware, so the fix is untested on it.
+    
+    Fixes: 94abbccdf291 ("vdpa/mlx5: Add shared memory registration code")
+    Cc: stable@vger.kernel.org
+    Co-developed-by: Nikolai Kalinin <nikolai@kalinidze.me>
+    Signed-off-by: Nikolai Kalinin <nikolai@kalinidze.me>
+    Signed-off-by: Vladimir Petrzhikovskii <vladimir@dfb.sh>
+    Reviewed-by: Dragos Tatulea <dtatulea@nvidia.com>
+    Signed-off-by: Michael S. Tsirkin <mst@redhat.com>
+    Message-ID: <20261120-b4-mlx5-klm-v2-1-5b37ace483ff@dfb.sh>
+
+commit 6008cf39a49b37c0bdacc91c892df9067c38301a
+Author: Xu Rao <raoxu@uniontech.com>
+Date:   Fri Nov 20 11:38:24 2026 +0800
+
+    vhost/net: Fix receive queue test in busy poll
+    
+    sock_has_rx_data() returns a positive value when receive data is
+    available. For sockets without a peek_len() callback, however, its
+    fallback returns skb_queue_empty(), which has the opposite meaning.
+    
+    An AF_PACKET SOCK_RAW socket is accepted by get_raw_socket() as a
+    vhost-net backend, and its socket operations do not provide peek_len().
+    With busy polling enabled for this backend, an empty receive queue is
+    treated as ready and a nonempty queue as not ready. This can make
+    vhost_net_busy_poll() stop polling prematurely or fail to stop for
+    queued receive data, and invert its receive-side scheduling decision.
+    TUN and TAP backends provide peek_len() and are unaffected.
+    
+    Negate skb_queue_empty() so the fallback matches the callback and the
+    readiness checks in vhost_net_busy_poll().
+    
+    The issue was found during AI-assisted code review. The helper's
+    incorrect result was confirmed on x86_64 running 6.6.0-amd64-desktop
+    using a temporary diagnostic module containing the original and fixed
+    helpers. An AF_PACKET SOCK_RAW socket, without PACKET_RX_RING, was
+    bound to loopback in a private network namespace. Across three cycles
+    of sending and receiving a 60-byte frame, the original helper returned
+    1 for an empty queue and 0 for a queued frame. The fixed helper returned
+    0 and 1 respectively, matching socket readability in all nine checks.
+    This tests helper copies on real sockets, not the running vhost-net
+    busy-poll path; the vhost-net module was not replaced.
+    
+    The patched drivers/vhost/net.o was also build-tested on the net tree
+    with x86_64 GCC 12.3 and W=1 under allmodconfig and allyesconfig.
+    No end-to-end vhost tests or kernel selftests were run.
+    
+    Fixes: 1576d9860599 ("tun: switch to use skb array for tx")
+    Cc: stable@vger.kernel.org
+    Signed-off-by: Xu Rao <raoxu@uniontech.com>
+    Acked-by: Eugenio Pérez <eperezma@redhat.com>
+    Signed-off-by: Michael S. Tsirkin <mst@redhat.com>
+    Message-ID: <1B3A1B72438119BC+20261120033824.681219-1-raoxu@uniontech.com>
+
+commit 94200c6ec30b190fe6b0867a93a3fe5b56b7f33a
+Author: Michael S. Tsirkin <mst@redhat.com>
+Date:   Mon Oct 26 19:53:27 2026 -0400
+
+    virtio_balloon: submit reported pages as individual buffers
+    
+    The virtio_balloon driver reports a scatter-gather list of free pages
+    to the VMM so it may discard unused pages.
+    
+    For an arm64 kernel with 64 KiB pages, the default reporting and
+    allocation orders allow entries ranging from 2 MiB to 512 MiB. If the
+    report contains a sufficient number of large entries, we will end up
+    with a descriptor chain that represents over 4 GiB of memory. This
+    violates virtio spec, which says:
+            Drivers MUST NOT add a descriptor chain longer than $2^{32}$ bytes in total;
+    
+    Specifically, submitting $2^{32}$ or more breaks Rust-VMM.
+    
+    Submit each reported page as a separate virtqueue buffer instead of one
+    buffer with an sg list of all pages.  This also avoids indirect
+    descriptor allocation (kmalloc in the reporting path).
+    
+    To avoid multiple buffers causing interrupt storms, keep callbacks
+    disabled while we wait for an event.
+    
+    TODO: as an alternative, keep using virtqueue_enable_cb_delayed
+    but add buffers after there's space in the ring.
+    
+    Note: if the virtqueue is broken, wait_event on
+    virtqueue_get_buf hangs.  This is a pre-existing issue:
+    the old single-buffer code had the same hang.
+    Besides, no one removed virtio balloon with surprise removal
+    (which would trigger broken) anyway, no point.
+    
+    Reported-by: Ruben Hakobyan <hruben@meta.com>
+    Tested-by: Ruben Hakobyan <hruben@meta.com>
+    Fixes: b0c504f15471 ("virtio-balloon: add support for providing free page reports to host")
+    Cc: Alexander Duyck <alexander.h.duyck@linux.intel.com>
+    Signed-off-by: Michael S. Tsirkin <mst@redhat.com>
+    Message-ID: <02257263433b001cd0a55a52486857df81dd4246.1793057483.git.mst@redhat.com>
+
+commit 3b591299dc5aa054e0d5791010ae4aec00fc3c7d
+Author: Michael S. Tsirkin <mst@redhat.com>
+Date:   Mon Oct 26 19:53:24 2026 -0400
+
+    virtio_ring: add virtqueue_enable_cb_delayed_max
+    
+    virtqueue_enable_cb_delayed places the used event at 3/4 of the
+    currently queued buffers, so with VIRTIO_RING_F_EVENT_IDX the device
+    interrupts early and often - this is a good fit for drivers that poll
+    and process buffers as they trickle in, like virtio net.
+    
+    Some drivers queue a batch of buffers and then sleep waiting for the
+    whole batch to complete.  For these, an interrupt before the last
+    buffer is used is pure waste.
+    
+    To fix, add virtqueue_enable_cb_delayed_max: same API, but the used
+    event is placed at the last currently queued buffer, so the device
+    only notifies us once it has used everything.
+    
+    Tested-by: Ruben Hakobyan <hruben@meta.com>
+    Signed-off-by: Michael S. Tsirkin <mst@redhat.com>
+    Message-ID: <32e21059adb6cb1fd08c3f4426a313c77cf450ec.1793057483.git.mst@redhat.com>
 
 commit 1c7d0674647435c06a72da9a331e02103063d8a4
 Author: Lad Prabhakar <prabhakar.mahadev-lad.rj@bp.renesas.com>
@@ -2195380,637 +2195943,3 @@ commit 52c9ee202edd21d0599ac3b5a6fe1da2a2f053e5
 Author: Corey Minyard <corey@minyard.net>
 Date:   Fri Feb 6 09:59:32 2026 -0600
 
-    ipmi:si: Handle waiting messages when BMC failure detected
-    
-    If a BMC failure is detected, the current message is returned with an
-    error.  However, if there was a waiting message, it would not be
-    handled.
-    
-    Add a check for the waiting message after handling the current message.
-    
-    Suggested-by: Guenter Roeck <linux@roeck-us.net>
-    Reported-by: Rafael J. Wysocki <rafael@kernel.org>
-    Closes: https://lore.kernel.org/linux-acpi/CAK8fFZ58fidGUCHi5WFX0uoTPzveUUDzT=k=AAm4yWo3bAuCFg@mail.gmail.com/
-    Fixes: bc3a9d217755 ("ipmi:si: Gracefully handle if the BMC is non-functional")
-    Cc: stable@vger.kernel.org # 4.18
-    Signed-off-by: Corey Minyard <corey@minyard.net>
-
-commit 3ddfbfbc78ac1d3d9e95098fb6a32b57b8a0dcae
-Author: John Garry <john.garry@linux.dev>
-Date:   Thu Feb 5 17:11:14 2026 +0000
-
-    nvme: correct comment about nvme_ns_remove()
-    
-    The comment in nvme_mpath_remove_disk() references nvme_remove_ns(), which
-    should be nvme_ns_remove().
-    
-    Reviewed-by: Christoph Hellwig <hch@lst.de>
-    Signed-off-by: John Garry <john.g.garry@oracle.com>
-    Signed-off-by: Keith Busch <kbusch@kernel.org>
-
-commit 63059500b124254c2630b2f8c46cb3555e726f52
-Author: John Garry <john.garry@linux.dev>
-Date:   Thu Feb 5 17:11:15 2026 +0000
-
-    nvme: stop setting namespace gendisk device driver data
-    
-    Since commit 1f4137e882c6 ("nvme: move passthrough logging attribute to
-    head"), we stopped using the namespace to hold the passthrough logging
-    enabled attribute. There is now nowhere now which looks up the gendisk dev
-    driver data, so stop setting it.
-    
-    Incidentally, it would have been better to set this before adding the
-    disk.
-    
-    Reviewed-by: Christoph Hellwig <hch@lst.de>
-    Signed-off-by: John Garry <john.g.garry@oracle.com>
-    Signed-off-by: Keith Busch <kbusch@kernel.org>
-
-commit e5e66adfe45a6480d96b4e40edc05883915f44b2
-Author: Dapeng Mi <dapeng1.mi@linux.intel.com>
-Date:   Tue Feb 3 10:43:56 2026 +0800
-
-    perf regs: Remove __weak attributive arch_sdt_arg_parse_op() function
-    
-    In line with the previous patch, the __weak arch_sdt_arg_parse_op()
-    function is removed.
-    
-    Architectural-specific implementations in the arch/ directory are now
-    converted into sub-functions within the util/perf-regs-arch/ directory.
-    
-    The perf_sdt_arg_parse_op() function will call these sub-functions based
-    on the EM_HOST.
-    
-    This change enables cross-architecture calls to arch_sdt_arg_parse_op().
-    
-    No functional changes are intended.
-    
-    Suggested-by: Ian Rogers <irogers@google.com>
-    Reviewed-by: Ian Rogers <irogers@google.com>
-    Signed-off-by: Dapeng Mi <dapeng1.mi@linux.intel.com>
-    Cc: Adrian Hunter <adrian.hunter@intel.com>
-    Cc: Albert Ou <aou@eecs.berkeley.edu>
-    Cc: Alexander Shishkin <alexander.shishkin@linux.intel.com>
-    Cc: Alexandre Ghiti <alex@ghiti.fr>
-    Cc: Guo Ren <guoren@kernel.org>
-    Cc: Ingo Molnar <mingo@redhat.com>
-    Cc: James Clark <james.clark@linaro.org>
-    Cc: John Garry <john.g.garry@oracle.com>
-    Cc: Mike Leach <mike.leach@linaro.org>
-    Cc: Namhyung Kim <namhyung@kernel.org>
-    Cc: Palmer Dabbelt <palmer@dabbelt.com>
-    Cc: Paul Walmsley <pjw@kernel.org>
-    Cc: Peter Zijlstra <peterz@infradead.org>
-    Cc: Thomas Falcon <thomas.falcon@intel.com>
-    Cc: Will Deacon <will@kernel.org>
-    Cc: Xudong Hao <xudong.hao@intel.com>
-    Cc: Zide Chen <zide.chen@intel.com>
-    [ Fixed up somme fuzz with powerpc and x86 Build files wrt removing perf_regs.o ]
-    Signed-off-by: Arnaldo Carvalho de Melo <acme@redhat.com>
-
-commit 16dccbb84203196dab2e578b27c3c8f549ebff66
-Author: Dapeng Mi <dapeng1.mi@linux.intel.com>
-Date:   Tue Feb 3 10:43:55 2026 +0800
-
-    perf regs: Remove __weak attributive arch__xxx_reg_mask() functions
-    
-    Currently, some architecture-specific perf-regs functions, such as
-    arch__intr_reg_mask() and arch__user_reg_mask(), are defined with the
-    __weak attribute.
-    
-    This approach ensures that only functions matching the architecture of
-    the build/run host are compiled and executed, reducing build time and
-    binary size.
-    
-    However, this __weak attribute restricts these functions to be called
-    only on the same architecture, preventing cross-architecture
-    functionality.
-    
-    For example, a perf.data file captured on x86 cannot be parsed on an ARM
-    platform.
-    
-    To address this limitation, this patch removes the __weak attribute from
-    these perf-regs functions.
-    
-    The architecture-specific code is moved from the arch/ directory to the
-    util/perf-regs-arch/ directory.
-    
-    The appropriate architectural functions are then called based on the
-    EM_HOST.
-    
-    No functional changes are intended.
-    
-    Suggested-by: Ian Rogers <irogers@google.com>
-    Reviewed-by: Ian Rogers <irogers@google.com>
-    Signed-off-by: Dapeng Mi <dapeng1.mi@linux.intel.com>
-    Cc: Adrian Hunter <adrian.hunter@intel.com>
-    Cc: Albert Ou <aou@eecs.berkeley.edu>
-    Cc: Alexander Shishkin <alexander.shishkin@linux.intel.com>
-    Cc: Alexandre Ghiti <alex@ghiti.fr>
-    Cc: Guo Ren <guoren@kernel.org>
-    Cc: Ingo Molnar <mingo@redhat.com>
-    Cc: James Clark <james.clark@linaro.org>
-    Cc: John Garry <john.g.garry@oracle.com>
-    Cc: Mike Leach <mike.leach@linaro.org>
-    Cc: Namhyung Kim <namhyung@kernel.org>
-    Cc: Palmer Dabbelt <palmer@dabbelt.com>
-    Cc: Paul Walmsley <pjw@kernel.org>
-    Cc: Peter Zijlstra <peterz@infradead.org>
-    Cc: Thomas Falcon <thomas.falcon@intel.com>
-    Cc: Will Deacon <will@kernel.org>
-    Cc: Xudong Hao <xudong.hao@intel.com>
-    Cc: Zide Chen <zide.chen@intel.com>
-    [ Fixed up somme fuzz with s390 and riscv Build files wrt removing perf_regs.o ]
-    Signed-off-by: Arnaldo Carvalho de Melo <acme@redhat.com>
-
-commit e716e69cf67bb45c49653b884f88d8e97f454f50
-Author: Dapeng Mi <dapeng1.mi@linux.intel.com>
-Date:   Tue Feb 3 10:43:54 2026 +0800
-
-    perf arch: Update arch headers to use relative UAPI paths
-    
-    The architectural specific headers perf_regs.h currently rely on the
-    host architecture's 'asm/perf_regs.h'.
-    
-    This can lead to compilation inconsistencies or failures when including
-    and building perf for a target architecture that differs from the host's
-    architecture.
-    
-    Explicitly point to the UAPI headers within the tools source tree using
-    relative paths.
-    
-    This ensures that perf is always built against the intended
-    architecture.
-    
-    No functional changes are intended.
-    
-    Reviewed-by: Ian Rogers <irogers@google.com>
-    Signed-off-by: Dapeng Mi <dapeng1.mi@linux.intel.com>
-    Cc: Adrian Hunter <adrian.hunter@intel.com>
-    Cc: Albert Ou <aou@eecs.berkeley.edu>
-    Cc: Alexander Shishkin <alexander.shishkin@linux.intel.com>
-    Cc: Alexandre Ghiti <alex@ghiti.fr>
-    Cc: Guo Ren <guoren@kernel.org>
-    Cc: Ingo Molnar <mingo@redhat.com>
-    Cc: James Clark <james.clark@linaro.org>
-    Cc: John Garry <john.g.garry@oracle.com>
-    Cc: Mike Leach <mike.leach@linaro.org>
-    Cc: Namhyung Kim <namhyung@kernel.org>
-    Cc: Palmer Dabbelt <palmer@dabbelt.com>
-    Cc: Paul Walmsley <pjw@kernel.org>
-    Cc: Peter Zijlstra <peterz@infradead.org>
-    Cc: Thomas Falcon <thomas.falcon@intel.com>
-    Cc: Will Deacon <will@kernel.org>
-    Cc: Xudong Hao <xudong.hao@intel.com>
-    Cc: Zide Chen <zide.chen@intel.com>
-    Signed-off-by: Arnaldo Carvalho de Melo <acme@redhat.com>
-
-commit c2e28ae2946f473d6c340ebbeac0cf87be46d582
-Author: Dapeng Mi <dapeng1.mi@linux.intel.com>
-Date:   Tue Feb 3 10:43:53 2026 +0800
-
-    perf regs: Fix abort for "-I" or "--user-regs" options
-    
-    Fix an issue where the `perf` tool aborts unexpectedly when running the
-    following command:
-    
-    ```
-    perf record -e cycles -I -- true
-    
-     Usage: perf record [<options>] [<command>]
-        or: perf record [<options>] -- <command> [<options>]
-    
-        -I, --intr-regs[=<any register>]
-        sample selected machine registers on interrupt, use '-I?' to list register names
-    ```
-    
-    The usage of the `-I` or `--user-regs` options without specifying any
-    registers should default to sampling all general-purpose registers.
-    
-    However, this currently causes an abnormal termination.
-    
-    The issue was introduced by commit 3d06db9bad1a ("perf regs: Refactor
-     use of arch__sample_reg_masks() to perf_reg_name()").
-    
-    This patch resolves the problem, ensuring that the `-I` or `--user-regs`
-    options work as intended without causing an abort.
-    
-    Fixes: 3d06db9bad1ad8e6 ("perf regs: Refactor use of arch__sample_reg_masks() to perf_reg_name()")
-    Reviewed-by: Ian Rogers <irogers@google.com>
-    Signed-off-by: Dapeng Mi <dapeng1.mi@linux.intel.com>
-    Cc: Adrian Hunter <adrian.hunter@intel.com>
-    Cc: Albert Ou <aou@eecs.berkeley.edu>
-    Cc: Alexander Shishkin <alexander.shishkin@linux.intel.com>
-    Cc: Alexandre Ghiti <alex@ghiti.fr>
-    Cc: Guo Ren <guoren@kernel.org>
-    Cc: Ian Rogers <irogers@google.com>
-    Cc: Ingo Molnar <mingo@redhat.com>
-    Cc: James Clark <james.clark@linaro.org>
-    Cc: John Garry <john.g.garry@oracle.com>
-    Cc: linux-arm-kernel@lists.infradead.org
-    Cc: linux-csky@vger.kernel.org
-    Cc: linux-riscv@lists.infradead.org
-    Cc: Mike Leach <mike.leach@linaro.org>
-    Cc: Namhyung Kim <namhyung@kernel.org>
-    Cc: Palmer Dabbelt <palmer@dabbelt.com>
-    Cc: Paul Walmsley <pjw@kernel.org>
-    Cc: Peter Zijlstra <peterz@infradead.org>
-    Cc: Thomas Falcon <thomas.falcon@intel.com>
-    Cc: Will Deacon <will@kernel.org>
-    Cc: Xudong Hao <xudong.hao@intel.com>
-    Cc: Zide Chen <zide.chen@intel.com>
-    Signed-off-by: Arnaldo Carvalho de Melo <acme@redhat.com>
-
-commit 21bab791346e5b7902a04709231c0642ff6d69bc
-Author: Johan Hovold <johan@kernel.org>
-Date:   Wed Feb 4 15:28:49 2026 +0100
-
-    Revert "revocable: Revocable resource management"
-    
-    This reverts commit 62eb557580eb2177cf16c3fd2b6efadff297b29a.
-    
-    The revocable implementation uses two separate abstractions, struct
-    revocable_provider and struct revocable, in order to store the SRCU read
-    lock index which must be passed unaltered to srcu_read_unlock() in the
-    same context when a resource is no longer needed.
-    
-    With the merged revocable API, multiple threads could however share the
-    same struct revocable and therefore potentially overwrite the SRCU index
-    of another thread which can cause the SRCU synchronisation in
-    revocable_provider_revoke() to never complete. [1]
-    
-    An example revocable conversion of the gpiolib code also turned out to
-    be fundamentally flawed and could lead to use-after-free. [2]
-    
-    An attempt to address both issues was quickly put together and merged,
-    but revocable is still fundamentally broken. [3]
-    
-    Specifically, the latest design relies on RCU for storing a pointer to
-    the revocable provider, but since the resource can be shared by value
-    (e.g. as in the now reverted selftests) this does not work at all and
-    can also lead to use-after-free:
-    
-            static void revocable_provider_release(struct kref *kref)
-            {
-                    struct revocable_provider *rp = container_of(kref,
-                                    struct revocable_provider, kref);
-    
-                    cleanup_srcu_struct(&rp->srcu);
-                    kfree_rcu(rp, rcu);
-            }
-    
-            void revocable_provider_revoke(struct revocable_provider __rcu **rp_ptr)
-            {
-                    struct revocable_provider *rp;
-    
-                    rp = rcu_replace_pointer(*rp_ptr, NULL, 1);
-                    ...
-                    kref_put(&rp->kref, revocable_provider_release);
-            }
-    
-            int revocable_init(struct revocable_provider __rcu *_rp,
-                                    struct revocable *rev)
-            {
-                    struct revocable_provider *rp;
-    
-                    ...
-    
-                    scoped_guard(rcu) {
-                            rp = rcu_dereference(_rp);
-                            if (!rp)
-                                    return -ENODEV;
-    
-                            if (!kref_get_unless_zero(&rp->kref))
-                                    return -ENODEV;
-                    }
-    
-                    ...
-            }
-    
-            producer:
-    
-            priv->rp = revocable_provider_alloc(&priv->res);
-            // pass priv->rp by value to consumer
-            revocable_provider_revoke(&priv->rp);
-    
-            consumer:
-    
-            struct revocable_provider __rcu *rp = filp->private_data;
-            struct revocable *rev;
-    
-            revocable_init(rp, &rev);
-    
-    as _rp would still be non-NULL in revocable_init() regardless of whether
-    the producer has revoked the resource and set its pointer to NULL.
-    
-    Essentially revocable still relies on having a pointer to reference
-    counted driver data which holds the revocable provider, which makes all
-    the RCU protection unnecessary along with most of the current revocable
-    design and implementation.
-    
-    As the above shows, and as has been pointed out repeatedly elsewhere,
-    these kind of issues are not something that should be addressed
-    incrementally. [4]
-    
-    Revert the revocable implementation until a redesign has been proposed
-    and evaluated properly.
-    
-    Link: https://lore.kernel.org/all/20260124170535.11756-4-johan@kernel.org/ [1]
-    Link: https://lore.kernel.org/all/aXT45B6vLf9R3Pbf@hovoldconsulting.com/ [2]
-    Link: https://lore.kernel.org/all/20260129143733.45618-1-tzungbi@kernel.org/ [3]
-    Link: https://lore.kernel.org/all/aXobzoeooJqxMkEj@hovoldconsulting.com/ [4]
-    Signed-off-by: Johan Hovold <johan@kernel.org>
-    Link: https://patch.msgid.link/20260204142849.22055-4-johan@kernel.org
-    Signed-off-by: Greg Kroah-Hartman <gregkh@linuxfoundation.org>
-
-commit 7149ce34dd48886b3f69153c7f5533dd3fd5f47e
-Author: Johan Hovold <johan@kernel.org>
-Date:   Wed Feb 4 15:28:48 2026 +0100
-
-    Revert "revocable: Add Kunit test cases"
-    
-    This reverts commit cd7693419bb5abd91ad2f407dab69c480e417a61.
-    
-    The new revocable functionality is fundamentally broken and at a minimum
-    needs to be redesigned.
-    
-    Drop the revocable Kunit tests to allow the implementation to be reverted.
-    
-    Signed-off-by: Johan Hovold <johan@kernel.org>
-    Link: https://patch.msgid.link/20260204142849.22055-3-johan@kernel.org
-    Signed-off-by: Greg Kroah-Hartman <gregkh@linuxfoundation.org>
-
-commit 379a5aad4e8ce7bd0b1600c03ae0c9a28f66a183
-Author: Johan Hovold <johan@kernel.org>
-Date:   Wed Feb 4 15:28:47 2026 +0100
-
-    Revert "selftests: revocable: Add kselftest cases"
-    
-    This reverts commit 9d4502fef00fa7a798d3c0806d4da4466a7ffc6f.
-    
-    The new revocable functionality is fundamentally broken and at a minimum
-    needs to be redesigned.
-    
-    Drop the revocable selftests to allow the implementation to be reverted.
-    
-    Signed-off-by: Johan Hovold <johan@kernel.org>
-    Link: https://patch.msgid.link/20260204142849.22055-2-johan@kernel.org
-    Signed-off-by: Greg Kroah-Hartman <gregkh@linuxfoundation.org>
-
-commit cee275edcdb1acfdc8270f80e96f30750b633220
-Author: Ian Rogers <irogers@google.com>
-Date:   Thu Feb 5 10:36:03 2026 -0800
-
-    perf metricgroup: Don't early exit if no CPUID table exists
-    
-    The failure to find a table of metrics with a CPUID shouldn't early
-    exit as the metric code will now also consider the default table.
-    
-    When searching for a metric or metric group,
-    pmu_metrics_table__for_each_metric() considers all tables and so the
-    caller doesn't need to switch the table to do this.
-    
-    Fixes: c7adeb0974f18da4 ("perf jevents: Add set of common metrics based on default ones")
-    Reviewed-by: Leo Yan <leo.yan@arm.com>
-    Signed-off-by: Ian Rogers <irogers@google.com>
-    Tested-by: Leo Yan <leo.yan@arm.com>
-    Cc: Adrian Hunter <adrian.hunter@intel.com>
-    Cc: Alexander Shishkin <alexander.shishkin@linux.intel.com>
-    Cc: Ian Rogers <irogers@google.com>
-    Cc: Ingo Molnar <mingo@redhat.com>
-    Cc: James Clark <james.clark@linaro.org>
-    Cc: Jiri Olsa <jolsa@kernel.org>
-    Cc: Namhyung Kim <namhyung@kernel.org>
-    Cc: Peter Zijlstra <peterz@infradead.org>
-    Signed-off-by: Arnaldo Carvalho de Melo <acme@redhat.com>
-
-commit f637bb2eedc01aa533f2b1e57b6abd8ca864fea8
-Author: Ian Rogers <irogers@google.com>
-Date:   Thu Feb 5 10:36:02 2026 -0800
-
-    perf tests: build-test coverage for NO_JEVENTS=1
-    
-    Leo reported 'perf stat' being broken and this highlighted that the
-    'make NO_JEVENTS=1' variant is missing from 'make -C tools/perf
-    build-test', add it.
-    
-    Closes: https://lore.kernel.org/linux-perf-users/20260205175250.GC3529712@e132581.arm.com/
-    Reported-by: Leo Yan <leo.yan@arm.com>
-    Reviewed-by: Leo Yan <leo.yan@arm.com>
-    Signed-off-by: Ian Rogers <irogers@google.com>
-    Tested-by: Arnaldo Carvalho de Melo <acme@redhat.com>
-    Cc: Adrian Hunter <adrian.hunter@intel.com>
-    Cc: Alexander Shishkin <alexander.shishkin@linux.intel.com>
-    Cc: Ingo Molnar <mingo@redhat.com>
-    Cc: James Clark <james.clark@linaro.org>
-    Cc: Jiri Olsa <jolsa@kernel.org>
-    Cc: Namhyung Kim <namhyung@kernel.org>
-    Cc: Peter Zijlstra <peterz@infradead.org>
-    Signed-off-by: Arnaldo Carvalho de Melo <acme@redhat.com>
-
-commit 1d9622c3c1c12e317b0d3a16a26ea17090435d61
-Author: Ian Rogers <irogers@google.com>
-Date:   Tue Feb 3 20:26:29 2026 -0800
-
-    perf tests: Additional 'perf stat' tests
-    
-    Recently 'perf stat' regressed in per CPU mode [1].
-    
-    Let's expand test coverage to catch the same breakage again as well as
-    to test the repeat, pid, detailed and no aggregation options.
-    
-    [1] https://lore.kernel.org/linux-perf-users/cgja46br2smmznxs7kbeabs6zgv3b4olfqgh2fdp5mxk2yom4v@w6jjgov6hdi6/
-    
-    Signed-off-by: Ian Rogers <irogers@google.com>
-    Tested-by: Arnaldo Carvalho de Melo <acme@redhat.com>
-    Cc: Adrian Hunter <adrian.hunter@intel.com>
-    Cc: Alexander Shishkin <alexander.shishkin@linux.intel.com>
-    Cc: Andres Freund <andres@anarazel.de>
-    Cc: Ingo Molnar <mingo@redhat.com>
-    Cc: James Clark <james.clark@linaro.org>
-    Cc: Jiri Olsa <jolsa@kernel.org>
-    Cc: Namhyung Kim <namhyung@kernel.org>
-    Cc: Peter Zijlstra <peterz@infradead.org>
-    Cc: Thomas Richter <tmricht@linux.ibm.com>
-    Signed-off-by: Arnaldo Carvalho de Melo <acme@redhat.com>
-
-commit a108a6a4b9e8d81f6be0c0f8b93d3fbd57d2359e
-Author: Leo Yan <leo.yan@arm.com>
-Date:   Wed Feb 4 14:26:15 2026 +0000
-
-    perf record: Make logs more readable for event open failures
-    
-    Since commit ee27476fa3004f83 ("perf record: Skip don't fail for events
-    that don't open"), if a user does not have permission to access a PMU
-    event, perf reports:
-    
-      perf record -e cs_etm// -C 3 -- ls
-      Error:
-      Failure to open event 'cs_etm//u' on PMU 'cs_etm' which will be removed.
-      No fallback found for 'cs_etm//u' for error 13
-      Error:
-      Failure to open event 'dummy:u' on PMU 'software' which will be removed.
-      No fallback found for 'dummy:u' for error 13
-      Error:
-      Failure to open any events for recording.
-    
-    The log is not very helpful, as no clear indication of what "error 13"
-    means or how to address the issue.
-    
-    This commit restores evsel__open_strerror() to generate a readable error
-    message and print it out:
-    
-      perf record -e cs_etm// -C 3 -- ls
-      Error:
-      Failure to open event 'cs_etm//' on PMU 'cs_etm' which will be removed.
-      Access to performance monitoring and observability operations is limited.
-      Consider adjusting /proc/sys/kernel/perf_event_paranoid setting to open
-      access to performance monitoring and observability operations for processes
-      without CAP_PERFMON, CAP_SYS_PTRACE or CAP_SYS_ADMIN Linux capability.
-      More information can be found at 'Perf events and tool security' document:
-      https://www.kernel.org/doc/html/latest/admin-guide/perf-security.html
-      perf_event_paranoid setting is 1:
-        -1: Allow use of (almost) all events by all users
-            Ignore mlock limit after perf_event_mlock_kb without CAP_IPC_LOCK
-      >= 0: Disallow raw and ftrace function tracepoint access
-      >= 1: Disallow CPU event access
-      >= 2: Disallow kernel profiling
-      To make the adjusted perf_event_paranoid setting permanent preserve it
-      in /etc/sysctl.conf (e.g. kernel.perf_event_paranoid = <setting>)
-      Error:
-      Failure to open event 'dummy:u' on PMU 'software' which will be removed.
-      Access to performance monitoring and observability operations is limited.
-      Consider adjusting /proc/sys/kernel/perf_event_paranoid setting to open
-      access to performance monitoring and observability operations for processes
-      without CAP_PERFMON, CAP_SYS_PTRACE or CAP_SYS_ADMIN Linux capability.
-      More information can be found at 'Perf events and tool security' document:
-      https://www.kernel.org/doc/html/latest/admin-guide/perf-security.html
-      perf_event_paranoid setting is 1:
-        -1: Allow use of (almost) all events by all users
-            Ignore mlock limit after perf_event_mlock_kb without CAP_IPC_LOCK
-      >= 0: Disallow raw and ftrace function tracepoint access
-      >= 1: Disallow CPU event access
-      >= 2: Disallow kernel profiling
-      To make the adjusted perf_event_paranoid setting permanent preserve it
-      in /etc/sysctl.conf (e.g. kernel.perf_event_paranoid = <setting>)
-      Error:
-      Failure to open any events for recording.
-    
-    Reviewed-by: Ian Rogers <irogers@google.com>
-    Signed-off-by: Leo Yan <leo.yan@arm.com>
-    Cc: Adrian Hunter <adrian.hunter@intel.com>
-    Cc: James Clark <james.clark@linaro.org>
-    Cc: Jiri Olsa <jolsa@kernel.org>
-    Cc: Namhyung Kim <namhyung@kernel.org>
-    Signed-off-by: Arnaldo Carvalho de Melo <acme@redhat.com>
-
-commit da87d45b195148d670ab995367d52aa9e8a9a1fa
-Author: Andrei Kuchynski <akuchynski@chromium.org>
-Date:   Fri Feb 6 11:57:54 2026 +0000
-
-    usb: typec: ucsi: Add Thunderbolt alternate mode support
-    
-    Introduce support for Thunderbolt (TBT) alternate mode to the UCSI driver.
-    This allows the driver to manage the entry and exit of TBT altmode by
-    providing the necessary typec_altmode_ops.
-    
-    ucsi_altmode_update_active() is invoked when the Connector Partner Changed
-    bit is set in the GET_CONNECTOR_STATUS data. This ensures that the
-    alternate mode's active state is synchronized with the current mode the
-    connector is operating in.
-    
-    Signed-off-by: Andrei Kuchynski <akuchynski@chromium.org>
-    Reviewed-by: Heikki Krogerus <heikki.krogerus@linux.intel.com>
-    Link: https://patch.msgid.link/20260206115754.828954-1-akuchynski@chromium.org
-    Signed-off-by: Greg Kroah-Hartman <gregkh@linuxfoundation.org>
-
-commit ed82f35b926b2e505c14b7006473614b8f58b4f4
-Author: Jens Axboe <axboe@kernel.dk>
-Date:   Thu Jan 8 10:18:31 2026 -0700
-
-    io_uring: allow registration of per-task restrictions
-    
-    Currently io_uring supports restricting operations on a per-ring basis.
-    To use those, the ring must be setup in a disabled state by setting
-    IORING_SETUP_R_DISABLED. Then restrictions can be set for the ring, and
-    the ring can then be enabled.
-    
-    This commit adds support for IORING_REGISTER_RESTRICTIONS with ring_fd
-    == -1, like the other "blind" register opcodes which work on the task
-    rather than a specific ring. This allows registration of the same kind
-    of restrictions as can been done on a specific ring, but with the task
-    itself. Once done, any ring created will inherit these restrictions.
-    
-    If a restriction filter is registered with a task, then it's inherited
-    on fork for its children. Children may only further restrict operations,
-    not extend them.
-    
-    Inheriting restrictions include both the classic
-    IORING_REGISTER_RESTRICTIONS based restrictions, as well as the BPF
-    filters that have been registered with the task via
-    IORING_REGISTER_BPF_FILTER.
-    
-    Signed-off-by: Jens Axboe <axboe@kernel.dk>
-
-commit 9fd99788f3e5a129908c242bb29946077ca46611
-Author: Jens Axboe <axboe@kernel.dk>
-Date:   Fri Jan 16 15:28:58 2026 -0700
-
-    io_uring: add task fork hook
-    
-    Called when copy_process() is called to copy state to a new child.
-    Right now this is just a stub, but will be used shortly to properly
-    handle fork'ing of task based io_uring restrictions.
-    
-    Reviewed-by: Christian Brauner (Microsoft) <brauner@kernel.org>
-    Signed-off-by: Jens Axboe <axboe@kernel.dk>
-
-commit 6c7860aa28b81b7e909b8d2072ed76fa22db6eda
-Author: Dan Carpenter <error27@gmail.com>
-Date:   Fri Feb 6 16:38:54 2026 +0300
-
-    mtd: spi-nor: hisi-sfc: fix refcounting bug in hisi_spi_nor_register_all()
-    
-    This was converted to a _scoped() loop but this of_node_put() was
-    accidentally left behind which is a double free.
-    
-    Fixes: aa8cb72c2018 ("mtd: spi-nor: hisi-sfc: Simplify with scoped for each OF child loop")
-    Signed-off-by: Dan Carpenter <dan.carpenter@linaro.org>
-    Reviewed-by: Pratyush Yadav <pratyush@kernel.org>
-    Signed-off-by: Miquel Raynal <miquel.raynal@bootlin.com>
-
-commit d844152d85cfcc7d2ef9430a25882604c12da279
-Author: Alex Shi <alexs@kernel.org>
-Date:   Thu Feb 5 21:39:59 2026 +0800
-
-    sparc: remove unused variable strtab
-    
-    The commit 1b35a57b1c178 ("sparc32: Kill off software 32-bit multiply/divide
-     routines") removed the last usage of strtab in funtion module_frob_arch_sections
-    Therefore, it can be removed now.
-    
-    Reported-by: kernel test robot <lkp@intel.com>
-    Cc: sparclinux@vger.kernel.org
-    Cc: David S. Miller <davem@davemloft.net>
-    Cc: Andreas Larsson <andreas@gaisler.com>
-    Signed-off-by: Alex Shi <alexs@kernel.org>
-    Reviewed-by: Andreas Larsson <andreas@gaisler.com>
-    Signed-off-by: Andreas Larsson <andreas@gaisler.com>
-
-commit 9796ba918e58f170df5cff337be316a2f7cf1e58
-Author: Alex Shi <alexs@kernel.org>
-Date:   Thu Feb 5 21:39:07 2026 +0800
-
-    sparc64: fix unused variable warning
-    
-       arch/sparc/mm/init_64.c: In function 'arch_hugetlb_valid_size':
-       arch/sparc/mm/init_64.c:361:24: warning: variable 'hv_pgsz_idx'
-         set but not used [-Wunused-but-set-variable]
-         361 |         unsigned short hv_pgsz_idx;
-             |                        ^~~~~~~~~~~
-    
-    Reported-by: kernel test robot <lkp@intel.com>
-    Cc: sparclinux@vger.kernel.org
-    CC: Nitin Gupta <nitin.m.gupta@oracle.com>
-    Cc: Andreas Larsson <andreas@gaisler.com>
-    Cc: David S. Miller <davem@davemloft.net>

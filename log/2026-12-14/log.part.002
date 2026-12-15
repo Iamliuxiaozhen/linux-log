@@ -1,3 +1,589 @@
+    After looking at the ACPI AML code, it seems that the command 0x0000
+    used with ACER_WMID_GET_GAMING_SYS_INFO_METHODID returns a bitmap of
+    all supported sensor indices available through the 0x0001 command.
+    
+    Those sensor indices seem to include both temperature and fan speed
+    sensors, with only the fan speed sensors being currently supported.
+    
+    Use the output of this new command to implement reliable sensor
+    detection. This fixes detection of fans which do not spin during
+    probe, as fans are currently being ignored if their speed is 0.
+    
+    Also add support for the new temperature sensor ids.
+    
+    Tested-by: Rayan Margham <rayanmargham4@gmail.com>
+    Signed-off-by: Armin Wolf <W_Armin@gmx.de>
+    Link: https://lore.kernel.org/r/20241210001657.3362-5-W_Armin@gmx.de
+    Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+    Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+
+commit a11d8b37942d3c12a8a5f8ae30cbdeb069e5d819
+Author: Armin Wolf <W_Armin@gmx.de>
+Date:   Tue Dec 10 01:16:55 2024 +0100
+
+    platform/x86: acer-wmi: Improve error handling when reading gaming system information
+    
+    If a call to ACER_WMID_GET_GAMING_SYS_INFO_METHODID fails, the lower
+    8 bits will be non-zero. Introduce a helper function to check this and
+    use it when reading gaming system information.
+    
+    Tested-by: Rayan Margham <rayanmargham4@gmail.com>
+    Signed-off-by: Armin Wolf <W_Armin@gmx.de>
+    Reviewed-by: Kurt Borja <kuurtb@gmail.com>
+    Link: https://lore.kernel.org/r/20241210001657.3362-4-W_Armin@gmx.de
+    Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+    Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+
+commit 287b3240fc8a06a14923019a6b3e697c6e693c93
+Author: Armin Wolf <W_Armin@gmx.de>
+Date:   Tue Dec 10 01:16:54 2024 +0100
+
+    platform/x86: acer-wmi: Rename ACER_CAP_FAN_SPEED_READ
+    
+    Rename ACER_CAP_FAN_SPEED_READ to ACER_CAP_HWMON to prepare for
+    upcoming changes in the hwmon handling code.
+    
+    Tested-by: Rayan Margham <rayanmargham4@gmail.com>
+    Signed-off-by: Armin Wolf <W_Armin@gmx.de>
+    Reviewed-by: Kurt Borja <kuurtb@gmail.com>
+    Link: https://lore.kernel.org/r/20241210001657.3362-3-W_Armin@gmx.de
+    Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+    Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+
+commit 9741f9aa13f6dc3ff24e1d006b2ced5f460e6b6f
+Author: Armin Wolf <W_Armin@gmx.de>
+Date:   Tue Dec 10 01:16:53 2024 +0100
+
+    platform/x86: acer-wmi: Add support for Acer PH14-51
+    
+    Add the Acer Predator PT14-51 to acer_quirks to provide support
+    for the turbo button and predator_v4 hwmon interface.
+    
+    Reported-by: Rayan Margham <rayanmargham4@gmail.com>
+    Closes: https://lore.kernel.org/platform-driver-x86/CACzB==6tUsCnr5musVMz-EymjTUCJfNtKzhMFYqMRU_h=kydXA@mail.gmail.com
+    Tested-by: Rayan Margham <rayanmargham4@gmail.com>
+    Signed-off-by: Armin Wolf <W_Armin@gmx.de>
+    Reviewed-by: Kurt Borja <kuurtb@gmail.com>
+    Link: https://lore.kernel.org/r/20241210001657.3362-2-W_Armin@gmx.de
+    Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+    Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+
+commit 51a00be6a0994da2ba6b4ace3b7a0d9373b4b25e
+Author: Paolo Abeni <pabeni@redhat.com>
+Date:   Fri Dec 6 16:49:14 2024 +0100
+
+    udp: fix l4 hash after reconnect
+    
+    After the blamed commit below, udp_rehash() is supposed to be called
+    with both local and remote addresses set.
+    
+    Currently that is already the case for IPv6 sockets, but for IPv4 the
+    destination address is updated after rehashing.
+    
+    Address the issue moving the destination address and port initialization
+    before rehashing.
+    
+    Fixes: 1b29a730ef8b ("ipv6/udp: Add 4-tuple hash for connected socket")
+    Reviewed-by: Eric Dumazet <edumazet@google.com>
+    Link: https://patch.msgid.link/4761e466ab9f7542c68cdc95f248987d127044d2.1733499715.git.pabeni@redhat.com
+    Signed-off-by: Paolo Abeni <pabeni@redhat.com>
+
+commit 360c400d0f568636c1b98d1d5f9f49aa3d420c70
+Author: Shin'ichiro Kawasaki <shinichiro.kawasaki@wdc.com>
+Date:   Thu Nov 28 09:28:36 2024 +0900
+
+    p2sb: Do not scan and remove the P2SB device when it is unhidden
+    
+    When drivers access P2SB device resources, it calls p2sb_bar(). Before
+    the commit 5913320eb0b3 ("platform/x86: p2sb: Allow p2sb_bar() calls
+    during PCI device probe"), p2sb_bar() obtained the resources and then
+    called pci_stop_and_remove_bus_device() for clean up. Then the P2SB
+    device disappeared. The commit 5913320eb0b3 introduced the P2SB device
+    resource cache feature in the boot process. During the resource cache,
+    pci_stop_and_remove_bus_device() is called for the P2SB device, then the
+    P2SB device disappears regardless of whether p2sb_bar() is called or
+    not. Such P2SB device disappearance caused a confusion [1]. To avoid the
+    confusion, avoid the pci_stop_and_remove_bus_device() call when the BIOS
+    does not hide the P2SB device.
+    
+    For that purpose, cache the P2SB device resources only if the BIOS hides
+    the P2SB device. Call p2sb_scan_and_cache() only if p2sb_hidden_by_bios
+    is true. This allows removing two branches from p2sb_scan_and_cache().
+    When p2sb_bar() is called, get the resources from the cache if the P2SB
+    device is hidden. Otherwise, read the resources from the unhidden P2SB
+    device.
+    
+    Reported-by: Daniel Walker (danielwa) <danielwa@cisco.com>
+    Closes: https://lore.kernel.org/lkml/ZzTI+biIUTvFT6NC@goliath/ [1]
+    Fixes: 5913320eb0b3 ("platform/x86: p2sb: Allow p2sb_bar() calls during PCI device probe")
+    Signed-off-by: Shin'ichiro Kawasaki <shinichiro.kawasaki@wdc.com>
+    Reviewed-by: Hans de Goede <hdegoede@redhat.com>
+    Link: https://lore.kernel.org/r/20241128002836.373745-5-shinichiro.kawasaki@wdc.com
+    Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+    Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+
+commit 0286070c74ee48391fc07f7f617460479472d221
+Author: Shin'ichiro Kawasaki <shinichiro.kawasaki@wdc.com>
+Date:   Thu Nov 28 09:28:35 2024 +0900
+
+    p2sb: Move P2SB hide and unhide code to p2sb_scan_and_cache()
+    
+    To prepare for the following fix, move the code to hide and unhide the
+    P2SB device from p2sb_cache_resources() to p2sb_scan_and_cache().
+    
+    Signed-off-by: Shin'ichiro Kawasaki <shinichiro.kawasaki@wdc.com>
+    Reviewed-by: Hans de Goede <hdegoede@redhat.com>
+    Link: https://lore.kernel.org/r/20241128002836.373745-4-shinichiro.kawasaki@wdc.com
+    Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+    Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+
+commit ae3e6ebc5ab046d434c05c58a3e3f7e94441fec2
+Author: Shin'ichiro Kawasaki <shinichiro.kawasaki@wdc.com>
+Date:   Thu Nov 28 09:28:34 2024 +0900
+
+    p2sb: Introduce the global flag p2sb_hidden_by_bios
+    
+    To prepare for the following fix, introduce the global flag
+    p2sb_hidden_by_bios. Check if the BIOS hides the P2SB device and store
+    the result in the flag. This allows to refer to the check result across
+    functions.
+    
+    Signed-off-by: Shin'ichiro Kawasaki <shinichiro.kawasaki@wdc.com>
+    Reviewed-by: Hans de Goede <hdegoede@redhat.com>
+    Link: https://lore.kernel.org/r/20241128002836.373745-3-shinichiro.kawasaki@wdc.com
+    Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+    Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+
+commit 9244524d60ddea55f4df54c51200e8fef2032447
+Author: Shin'ichiro Kawasaki <shinichiro.kawasaki@wdc.com>
+Date:   Thu Nov 28 09:28:33 2024 +0900
+
+    p2sb: Factor out p2sb_read_from_cache()
+    
+    To prepare for the following fix, factor out the code to read the P2SB
+    resource from the cache to the new function p2sb_read_from_cache().
+    
+    Signed-off-by: Shin'ichiro Kawasaki <shinichiro.kawasaki@wdc.com>
+    Reviewed-by: Hans de Goede <hdegoede@redhat.com>
+    Link: https://lore.kernel.org/r/20241128002836.373745-2-shinichiro.kawasaki@wdc.com
+    Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+    Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+
+commit 54a8cada2f3d7efb4a7920807473d89c442d9c45
+Author: Kurt Borja <kuurtb@gmail.com>
+Date:   Sat Dec 7 21:30:15 2024 -0300
+
+    alienware-wmi: Adds support to Alienware m16 R1 AMD
+    
+    Adds support to Alienware m16 R1 AMD.
+    
+    Tested-by: Cihan Ozakca <cozakca@outlook.com>
+    Signed-off-by: Kurt Borja <kuurtb@gmail.com>
+    Reviewed-by: Armin Wolf <W_Armin@gmx.de>
+    Link: https://lore.kernel.org/r/20241208003013.6490-3-kuurtb@gmail.com
+    Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+    Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+
+commit c1043cdb019ed4d053d673e62b553a5cea1a287d
+Author: Kurt Borja <kuurtb@gmail.com>
+Date:   Sat Dec 7 21:26:55 2024 -0300
+
+    alienware-wmi: Fix X Series and G Series quirks
+    
+    Devices that are known to support the WMI thermal interface do not
+    support the legacy LED control interface. Make `.num_zones = 0` and
+    avoid calling alienware_zone_init() if that's the case.
+    
+    Fixes: 9f6c43041552 ("alienware-wmi: added platform profile support")
+    Fixes: 1c1eb70e7d23 ("alienware-wmi: extends the list of supported models")
+    Suggested-by: Armin Wolf <W_Armin@gmx.de>
+    Reviewed-by: Armin Wolf <W_Armin@gmx.de>
+    Signed-off-by: Kurt Borja <kuurtb@gmail.com>
+    Link: https://lore.kernel.org/r/20241208002652.5885-4-kuurtb@gmail.com
+    Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+    Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+
+commit 7675361ff9a1d9038025c05267600d0c762c0236
+Author: John Stultz <jstultz@google.com>
+Date:   Thu Dec 5 15:59:35 2024 -0800
+
+    sched: deadline: Cleanup goto label in pick_earliest_pushable_dl_task
+    
+    Commit 8b5e770ed7c0 ("sched/deadline: Optimize pull_dl_task()")
+    added a goto label seems would be better written as a while
+    loop.
+    
+    So replace the goto with a while loop, to make it easier to read.
+    
+    Reported-by: Todd Kjos <tkjos@google.com>
+    Signed-off-by: John Stultz <jstultz@google.com>
+    Reviewed-and-tested-by: K Prateek Nayak <kprateek.nayak@amd.com>
+    Signed-off-by: Peter Zijlstra (Intel) <peterz@infradead.org>
+    Acked-by: Juri Lelli <juri.lelli@redhat.com>
+    Link: https://lore.kernel.org/r/20241206000009.1226085-1-jstultz@google.com
+
+commit 7d5265ffcd8b41da5e09066360540d6e0716e9cd
+Author: Mathieu Desnoyers <mathieu.desnoyers@efficios.com>
+Date:   Tue Nov 12 10:28:26 2024 -0500
+
+    rseq: Validate read-only fields under DEBUG_RSEQ config
+    
+    The rseq uapi requires cooperation between users of the rseq fields
+    to ensure that all libraries and applications using rseq within a
+    process do not interfere with each other.
+    
+    This is especially important for fields which are meant to be read-only
+    from user-space, as documented in uapi/linux/rseq.h:
+    
+      - cpu_id_start,
+      - cpu_id,
+      - node_id,
+      - mm_cid.
+    
+    Storing to those fields from a user-space library prevents any sharing
+    of the rseq ABI with other libraries and applications, as other users
+    are not aware that the content of those fields has been altered by a
+    third-party library.
+    
+    This is unfortunately the current behavior of tcmalloc: it purposefully
+    overlaps part of a cached value with the cpu_id_start upper bits to get
+    notified about preemption, because the kernel clears those upper bits
+    before returning to user-space. This behavior does not conform to the
+    rseq uapi header ABI.
+    
+    This prevents tcmalloc from using rseq when rseq is registered by the
+    GNU C library 2.35+. It requires tcmalloc users to disable glibc rseq
+    registration with a glibc tunable, which is a sad state of affairs.
+    
+    Considering that tcmalloc and the GNU C library are the two first
+    upstream projects using rseq, and that they are already incompatible due
+    to use of this hack, adding kernel-level validation of all read-only
+    fields content is necessary to ensure future users of rseq abide by the
+    rseq ABI requirements.
+    
+    Validate that user-space does not corrupt the read-only fields and
+    conform to the rseq uapi header ABI when the kernel is built with
+    CONFIG_DEBUG_RSEQ=y. This is done by storing a copy of the read-only
+    fields in the task_struct, and validating the prior values present in
+    user-space before updating them. If the values do not match, print
+    a warning on the console (printk_ratelimited()).
+    
+    This is a first step to identify misuses of the rseq ABI by printing
+    a warning on the console. After a giving some time to userspace to
+    correct its use of rseq, the plan is to eventually terminate offending
+    processes with SIGSEGV.
+    
+    This change is expected to produce warnings for the upstream tcmalloc
+    implementation, but tcmalloc developers mentioned they were open to
+    adapt their implementation to kernel-level change.
+    
+    Signed-off-by: Mathieu Desnoyers <mathieu.desnoyers@efficios.com>
+    Signed-off-by: Peter Zijlstra (Intel) <peterz@infradead.org>
+    Link: https://github.com/google/tcmalloc/issues/144
+
+commit 3154bddf8cf2112cf63918b8ab867efe80403208
+Merge: fac04efc5c79 be7e61127422
+Author: Paolo Bonzini <pbonzini@redhat.com>
+Date:   Tue Dec 10 08:50:55 2024 -0500
+
+    Merge tag 'kvmarm-fixes-6.13-2' of https://git.kernel.org/pub/scm/linux/kernel/git/kvmarm/kvmarm into HEAD
+    
+    KVM/arm64 fixes for 6.13, part #2
+    
+     - Fix confusion with implicitly-shifted MDCR_EL2 masks breaking
+       SPE/TRBE initialization
+    
+     - Align nested page table walker with the intended memory attribute
+       combining rules of the architecture
+    
+     - Prevent userspace from constraining the advertised ASID width,
+       avoiding horrors of guest TLBIs not matching the intended context in
+       hardware
+    
+     - Don't leak references on LPIs when insertion into the translation
+       cache fails
+
+commit c56078128c0afe92985c378478b0b0435062c8df
+Merge: 527acf5de4c0 bd4a5c8d5356
+Author: Mark Brown <broonie@kernel.org>
+Date:   Tue Dec 10 13:46:41 2024 +0000
+
+    ASoC: simple-card-utils: tidyup for Multi connection
+    
+    Merge series from Kuninori Morimoto <kuninori.morimoto.gx@renesas.com>:
+    
+    These patches tidyup simple-card-utils for Multi connection of
+    Audio Graph Card, Because of DT node parsing, it should check port
+    1st instead of endpoint. Otherwise, it can't handle DAI correctly.
+
+commit cc115abc1f9b55092c11c183ebff9ad921251609
+Author: Hans de Goede <hansg@kernel.org>
+Date:   Mon Dec 9 23:05:22 2024 +0100
+
+    platform/x86: int3472: Debug log the sensor name
+    
+    Debug log the sensor name to make it easier to figure out which INT3472
+    device is associated with which sensor.
+    
+    Signed-off-by: Hans de Goede <hdegoede@redhat.com>
+    Link: https://lore.kernel.org/r/20241209220522.25288-4-hdegoede@redhat.com
+    Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+    Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+
+commit 6718d42b6eb28228a554db6c8973693ad5320006
+Author: Hans de Goede <hansg@kernel.org>
+Date:   Mon Dec 9 23:05:21 2024 +0100
+
+    platform/x86: int3472: Fix skl_int3472_handle_gpio_resources() return value
+    
+    The INT3472 code never wants a copy of the ACPI resource to be added
+    to the list-head passed to acpi_dev_get_resources().
+    
+    Make skl_int3472_handle_gpio_resources() always return -errno or 1.
+    
+    Also update the inaccurate comment about the return value.
+    skl_int3472_handle_gpio_resources() was already returning 1 in the case
+    of not a GPIO resource or invalid _DSM return and not -EINVAL / -ENODEV
+    as the comment claimed.
+    
+    Signed-off-by: Hans de Goede <hdegoede@redhat.com>
+    Link: https://lore.kernel.org/r/20241209220522.25288-3-hdegoede@redhat.com
+    Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+    Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+
+commit 1dd0cb9cabf37fbe20f0a66e4c3972cb21240aed
+Author: Hans de Goede <hansg@kernel.org>
+Date:   Mon Dec 9 23:05:20 2024 +0100
+
+    platform/x86: int3472: Make "pin number mismatch" message a debug message
+    
+    It seems that Windows is only using the ACPI GPIO resources and never
+    looks at the part of the _DSM return value which encodes the pin number.
+    
+    For example on a Terra Pad 1262 v2 the following messages are printend:
+    
+    int3472-discrete INT3472:01: reset \_SB.GPI0 pin number mismatch _DSM 103 resource 359
+    int3472-discrete INT3472:01: powerdown \_SB.GPI0 pin number mismatch _DSM 207 resource 335
+    int3472-discrete INT3472:02: reset \_SB.GPI0 pin number mismatch _DSM 101 resource 357
+    
+    Notice for the 2 reset pins that the _DSM value is off by 256, this is
+    caused by there only being 8 bits reserved in the _DSM return value for
+    the pin-number.
+    
+    As for the powerdown pin, testing has shown that the pin-number 335 from
+    the ACPI GPIO resource is correct and the _DSM value is bogus.
+    
+    Lower the warning about these mismatches to a debug message and only
+    look at the lower 8 bits of the GPIO resource pin numbers.
+    
+    Signed-off-by: Hans de Goede <hdegoede@redhat.com>
+    Link: https://lore.kernel.org/r/20241209220522.25288-2-hdegoede@redhat.com
+    Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+    Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+
+commit cd2fd6eab480dfc247b737cf7a3d6b009c4d0f1c
+Author: Hans de Goede <hansg@kernel.org>
+Date:   Mon Dec 9 23:05:19 2024 +0100
+
+    platform/x86: int3472: Check for adev == NULL
+    
+    Not all devices have an ACPI companion fwnode, so adev might be NULL. This
+    can e.g. (theoretically) happen when a user manually binds one of
+    the int3472 drivers to another i2c/platform device through sysfs.
+    
+    Add a check for adev not being set and return -ENODEV in that case to
+    avoid a possible NULL pointer deref in skl_int3472_get_acpi_buffer().
+    
+    Signed-off-by: Hans de Goede <hdegoede@redhat.com>
+    Link: https://lore.kernel.org/r/20241209220522.25288-1-hdegoede@redhat.com
+    Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+    Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+
+commit 8a4b913df427b8f900bcc7849cc15a7b81628d57
+Author: Jocelyn Falempe <jfalempe@redhat.com>
+Date:   Wed Dec 4 16:45:05 2024 +0100
+
+    drm/log: Add integer scaling support
+    
+    Add a module parameter, to increase the font size for HiDPI screen.
+    Even with CONFIG_FONT_TER16x32, it can still be a bit small to read.
+    In this case, adding drm_log.scale=2 to your kernel command line will
+    double the character size.
+    
+    Signed-off-by: Jocelyn Falempe <jfalempe@redhat.com>
+    Reviewed-by: Thomas Zimmermann <tzimmermann@suse.de>
+    Link: https://patchwork.freedesktop.org/patch/msgid/20241204160014.1171469-7-jfalempe@redhat.com
+
+commit cd41b4489c27058570255fe0594a33c25e4bd209
+Author: Jocelyn Falempe <jfalempe@redhat.com>
+Date:   Wed Dec 4 16:45:04 2024 +0100
+
+    drm/log: Implement suspend/resume
+    
+    Normally the console is already suspended when the graphic driver
+    suspend callback is called, but if the parameter no_console_suspend
+    is set, it might still be active.
+    So call console_stop()/console_start() in the suspend/resume
+    callbacks, to make sure it won't try to write to the framebuffer
+    while the graphic driver is suspended.
+    
+    Signed-off-by: Jocelyn Falempe <jfalempe@redhat.com>
+    Reviewed-by: John Ogness <john.ogness@linutronix.de>
+    Acked-by: Petr Mladek <pmladek@suse.com>
+    Reviewed-by: Thomas Zimmermann <tzimmermann@suse.de>
+    Link: https://patchwork.freedesktop.org/patch/msgid/20241204160014.1171469-6-jfalempe@redhat.com
+
+commit 25e2c2a3eff55683bbe77b108db2a7e389246666
+Author: Jocelyn Falempe <jfalempe@redhat.com>
+Date:   Wed Dec 4 16:45:03 2024 +0100
+
+    drm/log: Color the timestamp, to improve readability
+    
+    Color the timesamp prefix, similar to dmesg.
+    
+    Signed-off-by: Jocelyn Falempe <jfalempe@redhat.com>
+    Reviewed-by: Thomas Zimmermann <tzimmermann@suse.de>
+    Link: https://patchwork.freedesktop.org/patch/msgid/20241204160014.1171469-5-jfalempe@redhat.com
+
+commit eb30b4453e4c29bbe2ff855c08b13f332b3505aa
+Author: Jocelyn Falempe <jfalempe@redhat.com>
+Date:   Wed Dec 4 16:45:02 2024 +0100
+
+    drm/log: Do not draw if drm_master is taken
+    
+    When userspace takes drm_master, the drm_client buffer is no more
+    visible, so drm_log shouldn't waste CPU cycle to draw on it.
+    
+    Signed-off-by: Jocelyn Falempe <jfalempe@redhat.com>
+    Reviewed-by: Thomas Zimmermann <tzimmermann@suse.de>
+    Link: https://patchwork.freedesktop.org/patch/msgid/20241204160014.1171469-4-jfalempe@redhat.com
+
+commit f7b42442c4ac142ab5e261858cec48eb6c9c1567
+Author: Jocelyn Falempe <jfalempe@redhat.com>
+Date:   Wed Dec 4 16:45:01 2024 +0100
+
+    drm/log: Introduce a new boot logger to draw the kmsg on the screen
+    
+    drm_log is a simple logger that uses the drm_client API to print the
+    kmsg boot log on the screen. This is not a full replacement to fbcon,
+    as it will only print the kmsg. It will never handle user input, or a
+    terminal because this is better done in userspace.
+    
+    Design decisions:
+     * It uses the drm_client API, so it should work on all drm drivers
+       from the start.
+     * It doesn't scroll the message, that way it doesn't need to redraw
+       the whole screen for each new message.
+       It also means it doesn't have to keep drawn messages in memory, to
+       redraw them when scrolling.
+     * It uses the new non-blocking console API, so it should work well
+       with PREEMPT_RT.
+    
+    This patch also adds a Kconfig menu to select the drm client to use.
+    It can be overwritten on the kernel command line with:
+    drm_client_lib.active=log or drm_client_lib.active=fbdev
+    
+    Signed-off-by: Jocelyn Falempe <jfalempe@redhat.com>
+    Reviewed-by: John Ogness <john.ogness@linutronix.de> # console API
+    Reviewed-by: Thomas Zimmermann <tzimmermann@suse.de>
+    Link: https://patchwork.freedesktop.org/patch/msgid/20241204160014.1171469-3-jfalempe@redhat.com
+
+commit 31fa2c1ca0b239f64eaf682f1685bbbd74fc0181
+Author: Jocelyn Falempe <jfalempe@redhat.com>
+Date:   Wed Dec 4 16:45:00 2024 +0100
+
+    drm/panic: Move drawing functions to drm_draw
+    
+    Move the color conversions, blit and fill functions to drm_draw.c,
+    so that they can be re-used by drm_log.
+    drm_draw is internal to the drm subsystem, and shouldn't be used by
+    gpu drivers.
+    
+    Signed-off-by: Jocelyn Falempe <jfalempe@redhat.com>
+    Reviewed-by: Thomas Zimmermann <tzimmermann@suse.de>
+    Link: https://patchwork.freedesktop.org/patch/msgid/20241204160014.1171469-2-jfalempe@redhat.com
+
+commit f3479920605644e273768d316aa49119ec629acc
+Author: Hans de Goede <hansg@kernel.org>
+Date:   Wed Dec 4 15:38:07 2024 +0100
+
+    platform/x86: intel: int0002_vgpio: Make the irqchip immutable
+    
+    Commit 6c846d026d49 ("gpio: Don't fiddle with irqchips marked as
+    immutable") added a warning to indicate if the gpiolib is altering the
+    internals of irqchips:
+    
+    gpio gpiochip4: (INT0002 Virtual GPIO): not an immutable chip, please consider fixing it!
+    
+    Fix this by making the irqchip in the int0002_vgpio driver immutable.
+    
+    Signed-off-by: Hans de Goede <hdegoede@redhat.com>
+    Reviewed-by: Andy Shevchenko <andy@kernel.org>
+    Link: https://lore.kernel.org/r/20241204143807.32966-1-hdegoede@redhat.com
+    Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+    Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+
+commit 93e3c990fcd90e578fd23b572a6c89020c7a453e
+Author: Janaki Ramaiah Thota <quic_janathot@quicinc.com>
+Date:   Mon Dec 9 16:04:55 2024 +0530
+
+    power: sequencing: qcom-wcn: add support for the WCN6750 PMU
+    
+    Enable support for controlling the power-up sequence of the PMU inside
+    the WCN6750 model.
+    
+    Signed-off-by: Janaki Ramaiah Thota <quic_janathot@quicinc.com>
+    Link: https://lore.kernel.org/r/20241209103455.9675-5-quic_janathot@quicinc.com
+    Signed-off-by: Bartosz Golaszewski <bartosz.golaszewski@linaro.org>
+
+commit c78dd25138d104f94ddeab5248a5efe4504f205e
+Author: Hans de Goede <hansg@kernel.org>
+Date:   Wed Dec 4 20:34:42 2024 +0100
+
+    platform/x86: x86-android-tablets: Add Vexia EDU ATLA 10 EC battery driver
+    
+    The Vexia EDU ATLA 10 tablet has an embedded controller instead of
+    giving the os direct access to the charger + fuel-gauge ICs as is normal
+    on tablets designed for Android.
+    
+    There is ACPI Battery device in the DSDT using the EC which should work
+    except that it expects the I2C controller to be enumerated as an ACPI
+    device and the tablet's BIOS enumerates all LPSS devices as PCI devices
+    (and changing the LPSS BIOS settings from PCI -> ACPI does not work).
+    
+    Add a power_supply class driver for the Atla 10 EC to expert battery info
+    to userspace. This is made part of the x86-android-tablets directory and
+    Kconfig option because the i2c_client it binds to is instantiated by
+    the x86-android-tablets kmod.
+    
+    Reviewed-by: Andy Shevchenko <andy@kernel.org>
+    Signed-off-by: Hans de Goede <hdegoede@redhat.com>
+    Link: https://lore.kernel.org/r/20241204193442.65374-3-hdegoede@redhat.com
+    Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+    Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
+
+commit 0130ec83c5535b034a96284eb9f31b3b5373d207
+Author: Hans de Goede <hansg@kernel.org>
+Date:   Wed Dec 4 20:34:41 2024 +0100
+
+    platform/x86/intel: bytcrc_pwrsrc: Optionally register a power_supply dev
+    
+    On some Android tablets with Crystal Cove PMIC the DSDT lacks an ACPI AC
+    device to indicate whether a charger is plugged in or not.
+    
+    Add support for registering a "crystal_cove_pwrsrc" power_supply class
+    device to indicate charger online status. This is made conditional on
+    a "linux,register-pwrsrc-power_supply" boolean device-property to avoid
+    registering a duplicate power_supply class device on devices where this
+    is already handled by an ACPI AC device.
+    
+    Note the "linux,register-pwrsrc-power_supply" property is only used on
+    x86/ACPI (non devicetree) devs and the devicetree-bindings maintainers
+    have requested properties like these to not be added to the devicetree
+    bindings, so the new property is deliberately not added to any bindings.
+    
+    Reviewed-by: Andy Shevchenko <andy@kernel.org>
+    Signed-off-by: Hans de Goede <hdegoede@redhat.com>
     Link: https://lore.kernel.org/r/20241204193442.65374-2-hdegoede@redhat.com
     Reviewed-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
     Signed-off-by: Ilpo Järvinen <ilpo.jarvinen@linux.intel.com>
@@ -2264844,635 +2265430,3 @@ Date:   Thu Sep 28 13:22:13 2023 +0530
         xfs 2228224 3 - Live 0xc008000007d00000
     
     And size is 0x220000. So its loaded between  0xc008000007d00000
-    and 0xc008000007f20000. From objdump, text section is:
-        text 0010f7bc  0000000000000000 0000000000000000 000000a0 2**4
-    
-    Hence perf captured ip maps to 0x112074 which is:
-    ( ip - start of module ) + a0
-    
-    This offset 0x112074 falls out .text section which is up to 0x10f7bc
-    In this case for module, the address 0xc008000007e11fd4 is pointing
-    to stub instructions. This address range represents the module stubs
-    which is allocated on module load and hence is not part of DSO offset.
-    
-    To address this issue in "object code reading", skip the sample if
-    address falls out of text section and is within the module end.
-    Use the "text_end" member of "struct dso" to do this check.
-    
-    To address this issue in "perf report", exploring an option of
-    having stubs range as part of the /proc/kallsyms, so that perf
-    report can resolve addresses in stubs range
-    
-    However this patch uses text_end to skip the stub range for
-    Object code reading testcase.
-    
-    Reported-by: Disha Goel <disgoel@linux.ibm.com>
-    Signed-off-by: Athira Rajeev <atrajeev@linux.vnet.ibm.com>
-    Tested-by: Disha Goel<disgoel@linux.ibm.com>
-    Reviewed-by: Adrian Hunter <adrian.hunter@intel.com>
-    Reviewed-by: Kajol Jain <kjain@linux.ibm.com>
-    Cc: maddy@linux.ibm.com
-    Cc: disgoel@linux.vnet.ibm.com
-    Cc: linuxppc-dev@lists.ozlabs.org
-    Link: https://lore.kernel.org/r/20230928075213.84392-3-atrajeev@linux.vnet.ibm.com
-    Signed-off-by: Namhyung Kim <namhyung@kernel.org>
-
-commit 6be5d82862ee9b4e517dcfdfb064c2d671dbd45a
-Author: Athira Rajeev <atrajeev@linux.vnet.ibm.com>
-Date:   Thu Sep 28 13:22:12 2023 +0530
-
-    tools/perf: Add "is_kmod" to struct dso to check if it is kernel module
-    
-    Update "struct dso" to include new member "is_kmod".
-    This new field will determine if the file is a kernel
-    module or not.
-    
-    To resolve the address from a sample, perf looks at the
-    DSO maps. In case of address from a kernel module, there
-    were some address found to be not resolved. This was
-    observed while running perf test for "Object code reading".
-    Though the ip falls beteen the start address of the loaded
-    module (perf map->start ) and end address ( perf map->end),
-    it was unresolved.
-    
-    This was happening because in some cases for kernel
-    modules, address from sample points to stub instructions.
-    To identify if the DSO is a kernel module, the new field
-    "is_kmod" is added to "struct dso".
-    
-    Reported-by: Disha Goel <disgoel@linux.ibm.com>
-    Signed-off-by: Athira Rajeev <atrajeev@linux.vnet.ibm.com>
-    Acked-by: Namhyung Kim <namhyung@kernel.org>
-    Cc: kjain@linux.ibm.com
-    Cc: maddy@linux.ibm.com
-    Cc: disgoel@linux.vnet.ibm.com
-    Cc: linuxppc-dev@lists.ozlabs.org
-    Link: https://lore.kernel.org/r/20230928075213.84392-2-atrajeev@linux.vnet.ibm.com
-    Signed-off-by: Namhyung Kim <namhyung@kernel.org>
-
-commit 26a5262d30e1452071bcfe86725f2fe4e164db04
-Author: Athira Rajeev <atrajeev@linux.vnet.ibm.com>
-Date:   Thu Sep 28 13:22:11 2023 +0530
-
-    tools/perf: Add text_end to "struct dso" to save .text section size
-    
-    Update "struct dso" to include new member "text_end".
-    This new field will represent the offset for end of text
-    section for a dso. For elf, this value is derived as:
-    sh_size (Size of section in byes) + sh_offset (Section file
-    offst) of the elf header for text.
-    
-    For bfd, this value is derived as:
-    1. For PE file,
-    section->size + ( section->vma - dso->text_offset)
-    2. Other cases:
-    section->filepos (file position) + section->size (size of
-    section)
-    
-    To resolve the address from a sample, perf looks at the
-    DSO maps. In case of address from a kernel module, there
-    were some address found to be not resolved. This was
-    observed while running perf test for "Object code reading".
-    Though the ip falls beteen the start address of the loaded
-    module (perf map->start ) and end address ( perf map->end),
-    it was unresolved.
-    
-    Example:
-    
-        Reading object code for memory address: 0xc008000007f0142c
-        File is: /lib/modules/6.5.0-rc3+/kernel/fs/xfs/xfs.ko
-        On file address is: 0x1114cc
-        Objdump command is: objdump -z -d --start-address=0x11142c --stop-address=0x1114ac /lib/modules/6.5.0-rc3+/kernel/fs/xfs/xfs.ko
-        objdump read too few bytes: 128
-        test child finished with -1
-    
-    Here, module is loaded at:
-        # cat /proc/modules | grep xfs
-        xfs 2228224 3 - Live 0xc008000007d00000
-    
-    From objdump for xfs module, text section is:
-        text 0010f7bc  0000000000000000 0000000000000000 000000a0 2**4
-    
-    Here the offset for 0xc008000007f0142c ie  0x112074 falls out
-    .text section which is up to 0x10f7bc.
-    
-    In this case for module, the address 0xc008000007e11fd4 is pointing
-    to stub instructions. This address range represents the module stubs
-    which is allocated on module load and hence is not part of DSO offset.
-    
-    To identify such  address, which falls out of text
-    section and within module end, added the new field "text_end" to
-    "struct dso".
-    
-    Reported-by: Disha Goel <disgoel@linux.ibm.com>
-    Signed-off-by: Athira Rajeev <atrajeev@linux.vnet.ibm.com>
-    Reviewed-by: Adrian Hunter <adrian.hunter@intel.com>
-    Reviewed-by: Kajol Jain <kjain@linux.ibm.com>
-    Acked-by: Namhyung Kim <namhyung@kernel.org>
-    Cc: maddy@linux.ibm.com
-    Cc: disgoel@linux.vnet.ibm.com
-    Cc: linuxppc-dev@lists.ozlabs.org
-    Link: https://lore.kernel.org/r/20230928075213.84392-1-atrajeev@linux.vnet.ibm.com
-    Signed-off-by: Namhyung Kim <namhyung@kernel.org>
-
-commit 0ddce121b038c553d6ec103f3b9fc399f99945e9
-Author: Ian Rogers <irogers@google.com>
-Date:   Fri Sep 29 23:02:06 2023 -0700
-
-    perf test: Avoid system wide when not privileged
-    
-    Switch the test program to sleep that makes more sense for system wide
-    events. Only enable system wide when root or not paranoid. This avoids
-    failures under some testing conditions like ARM cloud.
-    
-    Signed-off-by: Ian Rogers <irogers@google.com>
-    Acked-by: Namhyung Kim <namhyung@kernel.org>
-    Link: https://lore.kernel.org/r/20230930060206.2353141-1-irogers@google.com
-    Signed-off-by: Namhyung Kim <namhyung@kernel.org>
-
-commit be7a4caa7c45bd4b0a39cdb260905b52a87c8688
-Author: Kuan-Wei Chiu <visitorckw@gmail.com>
-Date:   Sat Sep 30 15:27:19 2023 +0800
-
-    perf hisi-ptt: Fix memory leak in lseek failure handling
-    
-    In the previous code, there was a memory leak issue where the previously
-    allocated memory was not freed upon a failed lseek operation. This patch
-    addresses the problem by releasing the old memory before returning -errno
-    in case of a lseek failure. This ensures that memory is properly managed
-    and avoids potential memory leaks.
-    
-    Signed-off-by: Kuan-Wei Chiu <visitorckw@gmail.com>
-    Acked-by: Namhyung Kim <namhyung@kernel.org>
-    Cc: yangyicong@hisilicon.com
-    Cc: jonathan.cameron@huawei.com
-    Link: https://lore.kernel.org/r/20230930072719.1267784-1-visitorckw@gmail.com
-    Signed-off-by: Namhyung Kim <namhyung@kernel.org>
-
-commit 33b235a6e6ebe0f05f3586a71e8d281d00f71e2e
-Author: Namjae Jeon <linkinjeon@kernel.org>
-Date:   Thu Oct 5 11:22:03 2023 +0900
-
-    ksmbd: fix race condition between tree conn lookup and disconnect
-    
-    if thread A in smb2_write is using work-tcon, other thread B use
-    smb2_tree_disconnect free the tcon, then thread A will use free'd tcon.
-    
-                                Time
-                                 +
-     Thread A                    | Thread A
-     smb2_write                  | smb2_tree_disconnect
-                                 |
-                                 |
-                                 |   kfree(tree_conn)
-                                 |
-      // UAF!                    |
-      work->tcon->share_conf     |
-                                 +
-    
-    This patch add state, reference count and lock for tree conn to fix race
-    condition issue.
-    
-    Reported-by: luosili <rootlab@huawei.com>
-    Signed-off-by: Namjae Jeon <linkinjeon@kernel.org>
-    Signed-off-by: Steve French <stfrench@microsoft.com>
-
-commit b206011bf05069797df1f4c5ce639398728978e2
-Author: Samson Tam <samson.tam@amd.com>
-Date:   Mon Sep 18 18:43:13 2023 -0400
-
-    drm/amd/display: apply edge-case DISPCLK WDIVIDER changes to master OTG pipes only
-    
-    [Why]
-    The edge-case DISPCLK WDIVIDER changes call stream_enc functions.
-    But with MPC pipes, downstream pipes have null stream_enc and will
-     cause crash.
-    
-    [How]
-    Only call stream_enc functions for pipes that are OTG master.
-    
-    Reviewed-by: Alvin Lee <alvin.lee2@amd.com>
-    Cc: Mario Limonciello <mario.limonciello@amd.com>
-    Cc: Alex Deucher <alexander.deucher@amd.com>
-    Cc: stable@vger.kernel.org
-    Acked-by: Aurabindo Pillai <aurabindo.pillai@amd.com>
-    Signed-off-by: Samson Tam <samson.tam@amd.com>
-    Tested-by: Daniel Wheeler <daniel.wheeler@amd.com>
-    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
-
-commit 134b8c5d8674e7cde380f82e9aedfd46dcdd16f7
-Author: Mario Limonciello <mario.limonciello@amd.com>
-Date:   Tue Sep 26 17:59:53 2023 -0500
-
-    drm/amd: Fix detection of _PR3 on the PCIe root port
-    
-    On some systems with Navi3x dGPU will attempt to use BACO for runtime
-    PM but fails to resume properly.  This is because on these systems
-    the root port goes into D3cold which is incompatible with BACO.
-    
-    This happens because in this case dGPU is connected to a bridge between
-    root port which causes BOCO detection logic to fail.  Fix the intent of
-    the logic by looking at root port, not the immediate upstream bridge for
-    _PR3.
-    
-    Cc: stable@vger.kernel.org
-    Suggested-by: Jun Ma <Jun.Ma2@amd.com>
-    Tested-by: David Perry <David.Perry@amd.com>
-    Fixes: b10c1c5b3a4e ("drm/amdgpu: add check for ACPI power resources")
-    Signed-off-by: Mario Limonciello <mario.limonciello@amd.com>
-    Reviewed-by: Alex Deucher <alexander.deucher@amd.com>
-    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
-
-commit 2a1fe39a5be785e962e387146aed34fa9a829f3f
-Author: Mario Limonciello <mario.limonciello@amd.com>
-Date:   Tue Sep 26 21:07:43 2023 -0500
-
-    drm/amd: Fix logic error in sienna_cichlid_update_pcie_parameters()
-    
-    While aligning SMU11 with SMU13 implementation an assumption was made that
-    `dpm_context->dpm_tables.pcie_table` was populated in dpm table initialization
-    like in SMU13 but it isn't.
-    
-    So restore some of the original logic and instead just check for
-    amdgpu_device_pcie_dynamic_switching_supported() to decide whether to hardcode
-    values; erring on the side of performance.
-    
-    Cc: stable@vger.kernel.org # 6.1+
-    Reported-and-tested-by: Umio Yasuno <coelacanth_dream@protonmail.com>
-    Closes: https://gitlab.freedesktop.org/drm/amd/-/issues/1447#note_2101382
-    Fixes: e701156ccc6c ("drm/amd: Align SMU11 SMU_MSG_OverridePcieParameters implementation with SMU13")
-    Signed-off-by: Mario Limonciello <mario.limonciello@amd.com>
-    Reviewed-by: Alex Deucher <alexander.deucher@amd.com>
-    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
-
-commit 5d061675b7538e25d060d13310880c01160207c4
-Author: Luben Tuikov <luben.tuikov@amd.com>
-Date:   Fri Sep 22 17:21:21 2023 -0400
-
-    drm/amdgpu: Fix a memory leak
-    
-    Fix a memory leak in amdgpu_fru_get_product_info().
-    
-    Cc: Alex Deucher <Alexander.Deucher@amd.com>
-    Reported-by: Yang Wang <kevinyang.wang@amd.com>
-    Fixes: 0dbf2c562625 ("drm/amdgpu: Interpret IPMI data for product information (v2)")
-    Signed-off-by: Luben Tuikov <luben.tuikov@amd.com>
-    Reviewed-by: Alex Deucher <Alexander.Deucher@amd.com>
-    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
-
-commit 4953856f280b2b606089a72a93a1e9212a3adaca
-Author: Kenneth Feng <kenneth.feng@amd.com>
-Date:   Fri Aug 11 12:25:26 2023 +0800
-
-    drm/amd/pm: add unique_id for gc 11.0.3
-    
-    add unique_id for gc 11.0.3
-    
-    Signed-off-by: Kenneth Feng <kenneth.feng@amd.com>
-    Reviewed-by: Feifei Xu <Feifei.Xu@amd.com>
-    Signed-off-by: Alex Deucher <alexander.deucher@amd.com>
-
-commit 75ac9a3dd65f7eab4d12b0a0f744234b5300a491
-Author: Namjae Jeon <linkinjeon@kernel.org>
-Date:   Wed Oct 4 18:31:03 2023 +0900
-
-    ksmbd: fix race condition from parallel smb2 lock requests
-    
-    There is a race condition issue between parallel smb2 lock request.
-    
-                                                Time
-                                                 +
-    Thread A                                     | Thread A
-    smb2_lock                                    | smb2_lock
-                                                 |
-     insert smb_lock to lock_list                |
-     spin_unlock(&work->conn->llist_lock)        |
-                                                 |
-                                                 |   spin_lock(&conn->llist_lock);
-                                                 |   kfree(cmp_lock);
-                                                 |
-     // UAF!                                     |
-     list_add(&smb_lock->llist, &rollback_list)  +
-    
-    This patch swaps the line for adding the smb lock to the rollback list and
-    adding the lock list of connection to fix the race issue.
-    
-    Reported-by: luosili <rootlab@huawei.com>
-    Signed-off-by: Namjae Jeon <linkinjeon@kernel.org>
-    Signed-off-by: Steve French <stfrench@microsoft.com>
-
-commit 7ca9da7d873ee8024e9548d3366101c2b6843eab
-Author: Namjae Jeon <linkinjeon@kernel.org>
-Date:   Wed Oct 4 18:30:14 2023 +0900
-
-    ksmbd: fix race condition from parallel smb2 logoff requests
-    
-    If parallel smb2 logoff requests come in before closing door, running
-    request count becomes more than 1 even though connection status is set to
-    KSMBD_SESS_NEED_RECONNECT. It can't get condition true, and sleep forever.
-    This patch fix race condition problem by returning error if connection
-    status was already set to KSMBD_SESS_NEED_RECONNECT.
-    
-    Reported-by: luosili <rootlab@huawei.com>
-    Signed-off-by: Namjae Jeon <linkinjeon@kernel.org>
-    Signed-off-by: Steve French <stfrench@microsoft.com>
-
-commit c69813471a1ec081a0b9bf0c6bd7e8afd818afce
-Author: luosili <rootlab@huawei.com>
-Date:   Wed Oct 4 18:29:36 2023 +0900
-
-    ksmbd: fix uaf in smb20_oplock_break_ack
-    
-    drop reference after use opinfo.
-    
-    Signed-off-by: luosili <rootlab@huawei.com>
-    Signed-off-by: Namjae Jeon <linkinjeon@kernel.org>
-    Signed-off-by: Steve French <stfrench@microsoft.com>
-
-commit 5a7ee91d1154f35418367a6eaae74046fd06ed89
-Author: Namjae Jeon <linkinjeon@kernel.org>
-Date:   Wed Oct 4 18:28:39 2023 +0900
-
-    ksmbd: fix race condition with fp
-    
-    fp can used in each command. If smb2_close command is coming at the
-    same time, UAF issue can happen by race condition.
-    
-                               Time
-                                +
-    Thread A                    | Thread B1 B2 .... B5
-    smb2_open                   | smb2_close
-                                |
-     __open_id                  |
-       insert fp to file_table  |
-                                |
-                                |   atomic_dec_and_test(&fp->refcount)
-                                |   if fp->refcount == 0, free fp by kfree.
-     // UAF!                    |
-     use fp                     |
-                                +
-    This patch add f_state not to use freed fp is used and not to free fp in
-    use.
-    
-    Reported-by: luosili <rootlab@huawei.com>
-    Signed-off-by: Namjae Jeon <linkinjeon@kernel.org>
-    Signed-off-by: Steve French <stfrench@microsoft.com>
-
-commit 53ff5cf89142b978b1a5ca8dc4d4425e6a09745f
-Author: Namjae Jeon <linkinjeon@kernel.org>
-Date:   Wed Oct 4 18:25:01 2023 +0900
-
-    ksmbd: fix race condition between session lookup and expire
-    
-     Thread A                        +  Thread B
-     ksmbd_session_lookup            |  smb2_sess_setup
-       sess = xa_load                |
-                                     |
-                                     |    xa_erase(&conn->sessions, sess->id);
-                                     |
-                                     |    ksmbd_session_destroy(sess) --> kfree(sess)
-                                     |
-       // UAF!                       |
-       sess->last_active = jiffies   |
-                                     +
-    
-    This patch add rwsem to fix race condition between ksmbd_session_lookup
-    and ksmbd_expire_session.
-    
-    Reported-by: luosili <rootlab@huawei.com>
-    Signed-off-by: Namjae Jeon <linkinjeon@kernel.org>
-    Signed-off-by: Steve French <stfrench@microsoft.com>
-
-commit 3006adf3be79cde4d14b1800b963b82b6e5572e0
-Merge: ba7d997a2a29 81ec384b80ff
-Author: Linus Torvalds <torvalds@linux-foundation.org>
-Date:   Wed Oct 4 18:19:55 2023 -0700
-
-    Merge tag 'rtla-v6.6-fixes' of git://git.kernel.org/pub/scm/linux/kernel/git/bristot/linux
-    
-    Pull rtla fixes from Daniel Bristot de Oliveira:
-     "rtla (Real-Time Linux Analysis) tool fixes.
-    
-      Timerlat auto-analysis:
-    
-       - Timerlat is reporting thread interference time without thread noise
-         events occurrence. It was caused because the thread interference
-         variable was not reset after the analysis of a timerlat activation
-         that did not hit the threshold.
-    
-       - The IRQ handler delay is estimated from the delta of the IRQ
-         latency reported by timerlat, and the timestamp from IRQ handler
-         start event. If the delta is near-zero, the drift from the external
-         clock and the trace event and/or the overhead can cause the value
-         to be negative. If the value is negative, print a zero-delay.
-    
-       - IRQ handlers happening after the timerlat thread event but before
-         the stop tracing were being reported as IRQ that happened before
-         the *current* IRQ occurrence. Ignore Previous IRQ noise in this
-         condition because they are valid only for the *next* timerlat
-         activation.
-    
-      Timerlat user-space:
-    
-       - Timerlat is stopping all user-space thread if a CPU becomes
-         offline. Do not stop the entire tool if a CPU is/become offline,
-         but only the thread of the unavailable CPU. Stop the tool only, if
-         all threads leave because the CPUs become/are offline.
-    
-      man-pages:
-    
-       - Fix command line example in timerlat hist man page"
-    
-    * tag 'rtla-v6.6-fixes' of git://git.kernel.org/pub/scm/linux/kernel/git/bristot/linux:
-      rtla: fix a example in rtla-timerlat-hist.rst
-      rtla/timerlat: Do not stop user-space if a cpu is offline
-      rtla/timerlat_aa: Fix previous IRQ delay for IRQs that happens after thread sample
-      rtla/timerlat_aa: Fix negative IRQ delay
-      rtla/timerlat_aa: Zero thread sum after every sample analysis
-
-commit 93e7eca853ca0087b129433630ddd89288d2b8b4
-Merge: d86e5fbd4c96 e2ca31cee909
-Author: Jakub Kicinski <kuba@kernel.org>
-Date:   Wed Oct 4 17:33:56 2023 -0700
-
-    Merge branch 'ynl-makefile-cleanup'
-    
-    Jakub Kicinski says:
-    
-    ====================
-    ynl Makefile cleanup
-    
-    While catching up on recent changes I noticed unexpected
-    changes to Makefiles in YNL. Indeed they were not working
-    as intended but the fixes put in place were not what I had
-    in mind :)
-    ====================
-    
-    Link: https://lore.kernel.org/r/20231003153416.2479808-1-kuba@kernel.org
-    Signed-off-by: Jakub Kicinski <kuba@kernel.org>
-
-commit e2ca31cee9095244885f2cd0df602a5eef11c826
-Author: Jakub Kicinski <kuba@kernel.org>
-Date:   Tue Oct 3 08:34:16 2023 -0700
-
-    tools: ynl: use uAPI include magic for samples
-    
-    Makefile.deps provides direct includes in CFLAGS_$(obj).
-    We just need to rewrite the rules to make use of the extra
-    flags, no need to hard-include all of tools/include/uapi.
-    
-    Acked-by: Stanislav Fomichev <sdf@google.com>
-    Link: https://lore.kernel.org/r/20231003153416.2479808-4-kuba@kernel.org
-    Signed-off-by: Jakub Kicinski <kuba@kernel.org>
-
-commit a50660173c7329c5d2ce1780a0f712a7f584d378
-Author: Jakub Kicinski <kuba@kernel.org>
-Date:   Tue Oct 3 08:34:15 2023 -0700
-
-    tools: ynl: don't regen on every make
-    
-    As far as I can tell the normal Makefile dependency tracking
-    works, generated files get re-generated if the YAML was updated.
-    Let make do its job, don't force the re-generation.
-    make hardclean can be used to force regeneration.
-    
-    Acked-by: Stanislav Fomichev <sdf@google.com>
-    Link: https://lore.kernel.org/r/20231003153416.2479808-3-kuba@kernel.org
-    Signed-off-by: Jakub Kicinski <kuba@kernel.org>
-
-commit 0629f22ec130940c9c8a15fa9a4994996816d474
-Author: Jakub Kicinski <kuba@kernel.org>
-Date:   Tue Oct 3 08:34:14 2023 -0700
-
-    ynl: netdev: drop unnecessary enum-as-flags
-    
-    enum-as-flags can be used when enum declares bit positions but
-    we want to carry bitmask in an attribute. If the definition
-    is already provided as flags there's no need to indicate
-    the flag-iness of the attribute.
-    
-    Acked-by: Stanislav Fomichev <sdf@google.com>
-    Link: https://lore.kernel.org/r/20231003153416.2479808-2-kuba@kernel.org
-    Signed-off-by: Jakub Kicinski <kuba@kernel.org>
-
-commit d0f95894fda7d4f895b29c1097f92d7fee278cb2
-Author: Eric Dumazet <edumazet@kernel.org>
-Date:   Tue Oct 3 18:34:55 2023 +0000
-
-    netlink: annotate data-races around sk->sk_err
-    
-    syzbot caught another data-race in netlink when
-    setting sk->sk_err.
-    
-    Annotate all of them for good measure.
-    
-    BUG: KCSAN: data-race in netlink_recvmsg / netlink_recvmsg
-    
-    write to 0xffff8881613bb220 of 4 bytes by task 28147 on cpu 0:
-    netlink_recvmsg+0x448/0x780 net/netlink/af_netlink.c:1994
-    sock_recvmsg_nosec net/socket.c:1027 [inline]
-    sock_recvmsg net/socket.c:1049 [inline]
-    __sys_recvfrom+0x1f4/0x2e0 net/socket.c:2229
-    __do_sys_recvfrom net/socket.c:2247 [inline]
-    __se_sys_recvfrom net/socket.c:2243 [inline]
-    __x64_sys_recvfrom+0x78/0x90 net/socket.c:2243
-    do_syscall_x64 arch/x86/entry/common.c:50 [inline]
-    do_syscall_64+0x41/0xc0 arch/x86/entry/common.c:80
-    entry_SYSCALL_64_after_hwframe+0x63/0xcd
-    
-    write to 0xffff8881613bb220 of 4 bytes by task 28146 on cpu 1:
-    netlink_recvmsg+0x448/0x780 net/netlink/af_netlink.c:1994
-    sock_recvmsg_nosec net/socket.c:1027 [inline]
-    sock_recvmsg net/socket.c:1049 [inline]
-    __sys_recvfrom+0x1f4/0x2e0 net/socket.c:2229
-    __do_sys_recvfrom net/socket.c:2247 [inline]
-    __se_sys_recvfrom net/socket.c:2243 [inline]
-    __x64_sys_recvfrom+0x78/0x90 net/socket.c:2243
-    do_syscall_x64 arch/x86/entry/common.c:50 [inline]
-    do_syscall_64+0x41/0xc0 arch/x86/entry/common.c:80
-    entry_SYSCALL_64_after_hwframe+0x63/0xcd
-    
-    value changed: 0x00000000 -> 0x00000016
-    
-    Reported by Kernel Concurrency Sanitizer on:
-    CPU: 1 PID: 28146 Comm: syz-executor.0 Not tainted 6.6.0-rc3-syzkaller-00055-g9ed22ae6be81 #0
-    Hardware name: Google Google Compute Engine/Google Compute Engine, BIOS Google 09/06/2023
-    
-    Fixes: 1da177e4c3f4 ("Linux-2.6.12-rc2")
-    Signed-off-by: Eric Dumazet <edumazet@google.com>
-    Reported-by: syzbot <syzkaller@googlegroups.com>
-    Reviewed-by: Simon Horman <horms@kernel.org>
-    Link: https://lore.kernel.org/r/20231003183455.3410550-1-edumazet@google.com
-    Signed-off-by: Jakub Kicinski <kuba@kernel.org>
-
-commit d86e5fbd4c965fdda72f99ccd54a1031ea4df51d
-Author: Eric Dumazet <edumazet@kernel.org>
-Date:   Tue Oct 3 18:19:20 2023 +0000
-
-    net: skb_queue_purge_reason() optimizations
-    
-    1) Exit early if the list is empty.
-    
-    2) splice the list into a local list,
-       so that we block hard irqs only once.
-    
-    Signed-off-by: Eric Dumazet <edumazet@google.com>
-    Reviewed-by: Simon Horman <horms@kernel.org>
-    Link: https://lore.kernel.org/r/20231003181920.3280453-1-edumazet@google.com
-    Signed-off-by: Jakub Kicinski <kuba@kernel.org>
-
-commit 1f4e803cd9c9166eb8b6c8b0b8e4124f7499fc07
-Author: Xin Long <lucien.xin@gmail.com>
-Date:   Sun Oct 1 11:04:20 2023 -0400
-
-    sctp: update hb timer immediately after users change hb_interval
-    
-    Currently, when hb_interval is changed by users, it won't take effect
-    until the next expiry of hb timer. As the default value is 30s, users
-    have to wait up to 30s to wait its hb_interval update to work.
-    
-    This becomes pretty bad in containers where a much smaller value is
-    usually set on hb_interval. This patch improves it by resetting the
-    hb timer immediately once the value of hb_interval is updated by users.
-    
-    Note that we don't address the already existing 'problem' when sending
-    a heartbeat 'on demand' if one hb has just been sent(from the timer)
-    mentioned in:
-    
-      https://www.mail-archive.com/linux-kernel@vger.kernel.org/msg590224.html
-    
-    Signed-off-by: Xin Long <lucien.xin@gmail.com>
-    Reviewed-by: Simon Horman <horms@kernel.org>
-    Fixes: 1da177e4c3f4 ("Linux-2.6.12-rc2")
-    Link: https://lore.kernel.org/r/75465785f8ee5df2fb3acdca9b8fafdc18984098.1696172660.git.lucien.xin@gmail.com
-    Signed-off-by: Jakub Kicinski <kuba@kernel.org>
-
-commit 2222a78075f0c19ca18db53fd6623afb4aff602d
-Author: Xin Long <lucien.xin@gmail.com>
-Date:   Sun Oct 1 10:58:45 2023 -0400
-
-    sctp: update transport state when processing a dupcook packet
-    
-    During the 4-way handshake, the transport's state is set to ACTIVE in
-    sctp_process_init() when processing INIT_ACK chunk on client or
-    COOKIE_ECHO chunk on server.
-    
-    In the collision scenario below:
-    
-      192.168.1.2 > 192.168.1.1: sctp (1) [INIT] [init tag: 3922216408]
-        192.168.1.1 > 192.168.1.2: sctp (1) [INIT] [init tag: 144230885]
-        192.168.1.2 > 192.168.1.1: sctp (1) [INIT ACK] [init tag: 3922216408]
-        192.168.1.1 > 192.168.1.2: sctp (1) [COOKIE ECHO]
-        192.168.1.2 > 192.168.1.1: sctp (1) [COOKIE ACK]
-      192.168.1.1 > 192.168.1.2: sctp (1) [INIT ACK] [init tag: 3914796021]
-    
-    when processing COOKIE_ECHO on 192.168.1.2, as it's in COOKIE_WAIT state,
-    sctp_sf_do_dupcook_b() is called by sctp_sf_do_5_2_4_dupcook() where it
-    creates a new association and sets its transport to ACTIVE then updates
-    to the old association in sctp_assoc_update().
-    
-    However, in sctp_assoc_update(), it will skip the transport update if it
-    finds a transport with the same ipaddr already existing in the old asoc,
-    and this causes the old asoc's transport state not to move to ACTIVE
-    after the handshake.
-    

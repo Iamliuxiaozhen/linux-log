@@ -1,3 +1,598 @@
+    MTE provides an asynchronous mode for detecting tag exceptions. In
+    particular instead of triggering a fault the arm64 core updates a
+    register which is checked by the kernel after the asynchronous tag
+    check fault has occurred.
+    
+    Add support for MTE asynchronous mode.
+    
+    The exception handling mechanism will be added with a future patch.
+    
+    Note: KASAN HW activates async mode via kasan.mode kernel parameter.
+    The default mode is set to synchronous.
+    The code that verifies the status of TFSR_EL1 will be added with a
+    future patch.
+    
+    Cc: Will Deacon <will@kernel.org>
+    Reviewed-by: Catalin Marinas <catalin.marinas@arm.com>
+    Reviewed-by: Andrey Konovalov <andreyknvl@google.com>
+    Acked-by: Andrey Konovalov <andreyknvl@google.com>
+    Tested-by: Andrey Konovalov <andreyknvl@google.com>
+    Signed-off-by: Vincenzo Frascino <vincenzo.frascino@arm.com>
+    Link: https://lore.kernel.org/r/20210315132019.33202-2-vincenzo.frascino@arm.com
+    Signed-off-by: Catalin Marinas <catalin.marinas@arm.com>
+
+commit fa9f5d0e0b45a06802f7cb3afed237be6066821e
+Author: Arnd Bergmann <arnd@arndb.de>
+Date:   Mon Mar 22 11:43:33 2021 +0100
+
+    iwlegacy: avoid -Wempty-body warning
+    
+    There are a couple of warnings in this driver when building with W=1:
+    
+    drivers/net/wireless/intel/iwlegacy/common.c: In function 'il_power_set_mode':
+    drivers/net/wireless/intel/iwlegacy/common.c:1195:60: error: suggest braces around empty body in an 'if' statement [-Werror=empty-body]
+     1195 |                                 il->chain_noise_data.state);
+          |                                                            ^
+    drivers/net/wireless/intel/iwlegacy/common.c: In function 'il_do_scan_abort':
+    drivers/net/wireless/intel/iwlegacy/common.c:1343:57: error: suggest braces around empty body in an 'else' statement [-Werror=empty-body]
+    
+    Change the empty debug macros to no_printk(), which avoids the
+    warnings and adds useful format string checks.
+    
+    Signed-off-by: Arnd Bergmann <arnd@arndb.de>
+    Acked-by: Stanislaw Gruszka <stf_xl@wp.pl>
+    Signed-off-by: Kalle Valo <kvalo@codeaurora.org>
+    Link: https://lore.kernel.org/r/20210322104343.948660-3-arnd@kernel.org
+
+commit 670d9e53886c942b7f29c475b2b494278e586921
+Author: Lorenzo Bianconi <lorenzo@kernel.org>
+Date:   Sun Feb 28 19:23:09 2021 +0100
+
+    mt7601u: enable TDLS support
+    
+    Notify mac80211 the mt7601u chipset support 802.11 TDLS. The feature has
+    been tested with a mt7610u peer.
+    
+    Signed-off-by: Lorenzo Bianconi <lorenzo@kernel.org>
+    Acked-by: Jakub Kicinski <kuba@kernel.org>
+    Signed-off-by: Kalle Valo <kvalo@codeaurora.org>
+    Link: https://lore.kernel.org/r/8f9fd662cdbbb70ba896f1bea80e696b15011d3f.1614536496.git.lorenzo@kernel.org
+
+commit 87fce88658ba047ae62e83497d3f3c5dc22fa6f9
+Author: Colin Ian King <colin.i.king@gmail.com>
+Date:   Thu Feb 25 18:32:41 2021 +0000
+
+    mt7601u: fix always true expression
+    
+    Currently the expression ~nic_conf1 is always true because nic_conf1
+    is a u16 and according to 6.5.3.3 of the C standard the ~ operator
+    promotes the u16 to an integer before flipping all the bits. Thus
+    the top 16 bits of the integer result are all set so the expression
+    is always true.  If the intention was to flip all the bits of nic_conf1
+    then casting the integer result back to a u16 is a suitabel fix.
+    
+    Interestingly static analyzers seem to thing a bitwise ! should be
+    used instead of ~ for this scenario, so I think the original intent
+    of the expression may need some extra consideration.
+    
+    Addresses-Coverity: ("Logical vs. bitwise operator")
+    Fixes: c869f77d6abb ("add mt7601u driver")
+    Signed-off-by: Colin Ian King <colin.king@canonical.com>
+    Acked-by: Jakub Kicinski <kubakici@wp.pl>
+    Signed-off-by: Kalle Valo <kvalo@codeaurora.org>
+    Link: https://lore.kernel.org/r/20210225183241.1002129-1-colin.king@canonical.com
+
+commit c9eaee0c2ec6b1002044fb698cdfb5d9ef4ed28c
+Author: Dan Carpenter <error27@gmail.com>
+Date:   Mon Mar 15 12:23:37 2021 +0300
+
+    rtw88: Fix an error code in rtw_debugfs_set_rsvd_page()
+    
+    The sscanf() function returns the number of matches (0 or 1 in this
+    case).  It doesn't return error codes.  We should return -EINVAL if the
+    string is invalid
+    
+    Fixes: c376c1fc87b7 ("rtw88: add h2c command in debugfs")
+    Signed-off-by: Dan Carpenter <dan.carpenter@oracle.com>
+    Signed-off-by: Kalle Valo <kvalo@codeaurora.org>
+    Link: https://lore.kernel.org/r/YE8nmatMDBDDWkjq@mwanda
+
+commit 4517f811258d81a4666a7d0228a774dfbdb1e4fd
+Author: Ching-Te Ku <ku920601@realtek.com>
+Date:   Fri Mar 19 13:42:18 2021 +0800
+
+    rtw88: coex: fix A2DP stutters while WL busy + WL scan
+    
+    While WL scan, WL is more high priority than BT. The packets from AP
+    will be a big interference to A2DP. It will lead to A2DP stutters. Stop
+    answering CTS to AP to decrease AP's packets Tx while WL scan + WL busy.
+    Enable BT AFH feature to make BT leave away from WL channel.
+    
+    Desired BT firmware BT-COEX version: 0x1c
+    Desired WL firmware version: 9.9.x
+    
+    Signed-off-by: Ching-Te Ku <ku920601@realtek.com>
+    Signed-off-by: Ping-Ke Shih <pkshih@realtek.com>
+    Signed-off-by: Kalle Valo <kvalo@codeaurora.org>
+    Link: https://lore.kernel.org/r/20210319054218.3319-8-pkshih@realtek.com
+
+commit 7ae7784ec2a812c07d2ca91a6538ef2470154fb6
+Author: Po-Hao Huang <phhuang@realtek.com>
+Date:   Fri Mar 19 13:42:16 2021 +0800
+
+    rtw88: 8822c: add LC calibration for RTL8822C
+    
+    Fix power tracking issue by replacing unnecessary IQ calibration
+    with LC calibration.
+    When thermal difference exceeds limitation, let RF circuit adjsut
+    its characteristic to fit in current environment.
+    
+    Signed-off-by: Po-Hao Huang <phhuang@realtek.com>
+    Signed-off-by: Ping-Ke Shih <pkshih@realtek.com>
+    Signed-off-by: Kalle Valo <kvalo@codeaurora.org>
+    Link: https://lore.kernel.org/r/20210319054218.3319-6-pkshih@realtek.com
+
+commit a08398833ec22a245c6386a8688ccbec10f03363
+Author: Zong-Zhe Yang <kevin_yang@realtek.com>
+Date:   Fri Mar 19 13:42:15 2021 +0800
+
+    rtw88: 8822c: update tx power limit table to RF v40.1
+    
+    update tx power limits to RF v40 and apply fix on FCC's channel 12 and 13,
+    so change the patch level to 1.
+    
+    Signed-off-by: Zong-Zhe Yang <kevin_yang@realtek.com>
+    Signed-off-by: Ping-Ke Shih <pkshih@realtek.com>
+    Signed-off-by: Kalle Valo <kvalo@codeaurora.org>
+    Link: https://lore.kernel.org/r/20210319054218.3319-5-pkshih@realtek.com
+
+commit 76325506e8111ed013ff9d1f9e86bf015bda234d
+Author: Zong-Zhe Yang <kevin_yang@realtek.com>
+Date:   Fri Mar 19 13:42:14 2021 +0800
+
+    rtw88: fix DIG min setting
+    
+    DIG min is expected to be set according to chip. And actually we assigned
+    it under each chip information. However, we didn't use the setting when we
+    did DIG process. It is unexpected, so we fix it.
+    
+    Signed-off-by: Zong-Zhe Yang <kevin_yang@realtek.com>
+    Signed-off-by: Ping-Ke Shih <pkshih@realtek.com>
+    Signed-off-by: Kalle Valo <kvalo@codeaurora.org>
+    Link: https://lore.kernel.org/r/20210319054218.3319-4-pkshih@realtek.com
+
+commit 7b33ec8b93c9fa401a8fcd92ebde3129a1beb844
+Author: Zong-Zhe Yang <kevin_yang@realtek.com>
+Date:   Fri Mar 19 13:42:12 2021 +0800
+
+    rtw88: add flush hci support
+    
+    Though mac queue flushing has been supported, sometimes data may be waiting
+    on interface from host to chip. If it occurs, there may still be data that
+    flows into mac just after we do flush. To avoid that, we add the hci part
+    of flushing.
+    
+    Signed-off-by: Zong-Zhe Yang <kevin_yang@realtek.com>
+    Signed-off-by: Ping-Ke Shih <pkshih@realtek.com>
+    Signed-off-by: Kalle Valo <kvalo@codeaurora.org>
+    Link: https://lore.kernel.org/r/20210319054218.3319-2-pkshih@realtek.com
+
+commit 5dcbe7e3862dfc89d219f37a9ed5e53944fa13c2
+Author: Heiko Stuebner <heiko@sntech.de>
+Date:   Wed Mar 24 13:22:35 2021 +0100
+
+    arm64: dts: rockchip: move mmc aliases to board dts on rk3399
+    
+    As suggested by Arnd Bergmann, the newly added mmc aliases
+    should be board specific, so move them from the general dtsi
+    to the individual boards.
+    
+    Suggested-by: Arnd Bergmann <arnd@kernel.org>
+    Signed-off-by: Heiko Stuebner <heiko.stuebner@theobroma-systems.com>
+    Link: https://lore.kernel.org/r/20210324122235.1059292-7-heiko@sntech.de
+
+commit 751a78a8bd25ac2634baa19f6f918912360fba93
+Author: Heiko Stuebner <heiko@sntech.de>
+Date:   Wed Mar 24 13:22:34 2021 +0100
+
+    arm64: dts: rockchip: move mmc aliases to board dts on rk3368
+    
+    As suggested by Arnd Bergmann, the newly added mmc aliases
+    should be board specific, so move them from the general dtsi
+    to the individual boards.
+    
+    Suggested-by: Arnd Bergmann <arnd@kernel.org>
+    Signed-off-by: Heiko Stuebner <heiko.stuebner@theobroma-systems.com>
+    Link: https://lore.kernel.org/r/20210324122235.1059292-6-heiko@sntech.de
+
+commit 28869aa53506a12d98f6e5ff54b051400be1c2bf
+Author: Heiko Stuebner <heiko@sntech.de>
+Date:   Wed Mar 24 13:22:33 2021 +0100
+
+    arm64: dts: rockchip: move mmc aliases to board dts on rk3328
+    
+    As suggested by Arnd Bergmann, the newly added mmc aliases
+    should be board specific, so move them from the general dtsi
+    to the individual boards.
+    
+    Suggested-by: Arnd Bergmann <arnd@kernel.org>
+    Signed-off-by: Heiko Stuebner <heiko.stuebner@theobroma-systems.com>
+    Link: https://lore.kernel.org/r/20210324122235.1059292-5-heiko@sntech.de
+
+commit 3f6c22987c0bdfb42b497e346d77b6cdaed55de3
+Author: Heiko Stuebner <heiko@sntech.de>
+Date:   Wed Mar 24 13:22:32 2021 +0100
+
+    arm64: dts: rockchip: move mmc aliases to board dts on rk3308
+    
+    As suggested by Arnd Bergmann, the newly added mmc aliases
+    should be board specific, so move them from the general dtsi
+    to the individual boards.
+    
+    Suggested-by: Arnd Bergmann <arnd@kernel.org>
+    Signed-off-by: Heiko Stuebner <heiko.stuebner@theobroma-systems.com>
+    Link: https://lore.kernel.org/r/20210324122235.1059292-4-heiko@sntech.de
+
+commit 78b8513b763c121d0ac5ed8fef3188ea065913bb
+Author: Heiko Stuebner <heiko@sntech.de>
+Date:   Wed Mar 24 13:22:31 2021 +0100
+
+    arm64: dts: rockchip: move mmc aliases to board dts on px30
+    
+    As suggested by Arnd Bergmann, the newly added mmc aliases
+    should be board specific, so move them from the general dtsi
+    to the individual boards.
+    
+    For the Engicam-boards this means a split as the core
+    boards contains the emmc while the commit baseboard handles
+    sdmmc and sdio.
+    
+    Suggested-by: Arnd Bergmann <arnd@kernel.org>
+    Signed-off-by: Heiko Stuebner <heiko.stuebner@theobroma-systems.com>
+    Link: https://lore.kernel.org/r/20210324122235.1059292-3-heiko@sntech.de
+
+commit e89db2b4c706b9ca1293e7025ef5e8730b5d1b5b
+Author: Heiko Stuebner <heiko@sntech.de>
+Date:   Wed Mar 24 13:22:30 2021 +0100
+
+    ARM: dts: rockchip: move rv1108 mmcx aliases to board dts files
+    
+    As suggested by Arnd Bergmann, mmc-aliases are supposed to be
+    board-specific, so move the newly added general aliases to
+    the board-level on rv1108-based boards.
+    
+    Suggested-by: Arnd Bergmann <arnd@kernel.org>
+    Signed-off-by: Heiko Stuebner <heiko.stuebner@theobroma-systems.com>
+    Link: https://lore.kernel.org/r/20210324122235.1059292-2-heiko@sntech.de
+
+commit 23a52b0dfebf8b9ae44829c561c3d82d8b9c48e3
+Author: Heiko Stuebner <heiko@sntech.de>
+Date:   Wed Mar 24 13:22:29 2021 +0100
+
+    ARM: dts: rockchip: move rk322x mmcx aliases to board dts files
+    
+    As suggested by Arnd Bergmann, mmc-aliases are supposed to be
+    board-specific, so move the newly added general aliases to
+    the board-level on rk322x-based boards.
+    
+    Suggested-by: Arnd Bergmann <arnd@kernel.org>
+    Signed-off-by: Heiko Stuebner <heiko.stuebner@theobroma-systems.com>
+    Link: https://lore.kernel.org/r/20210324122235.1059292-1-heiko@sntech.de
+
+commit 96f4f6809beec1bb2338e1aeac408e6a733f8135
+Author: Alexandru Elisei <alexandru.elisei@arm.com>
+Date:   Fri Apr 9 16:21:54 2021 +0100
+
+    KVM: arm64: Don't advertise FEAT_SPE to guests
+    
+    Even though KVM sets up MDCR_EL2 to trap accesses to the SPE buffer and
+    sampling control registers and to inject an undefined exception, the
+    presence of FEAT_SPE is still advertised in the ID_AA64DFR0_EL1 register,
+    if the hardware supports it. Getting an undefined exception when accessing
+    a register usually happens for a hardware feature which is not implemented,
+    and indeed this is how PMU emulation is handled when the virtual machine
+    has been created without the KVM_ARM_VCPU_PMU_V3 feature. Let's be
+    consistent and never advertise FEAT_SPE, because KVM doesn't have support
+    for emulating it yet.
+    
+    Signed-off-by: Alexandru Elisei <alexandru.elisei@arm.com>
+    Signed-off-by: Marc Zyngier <maz@kernel.org>
+    Link: https://lore.kernel.org/r/20210409152154.198566-3-alexandru.elisei@arm.com
+
+commit 13611bc80d3da162aaf32b01ceffc804e027d406
+Author: Alexandru Elisei <alexandru.elisei@arm.com>
+Date:   Fri Apr 9 16:21:53 2021 +0100
+
+    KVM: arm64: Don't print warning when trapping SPE registers
+    
+    KVM sets up MDCR_EL2 to trap accesses to the SPE buffer and sampling
+    control registers and it relies on the fact that KVM injects an undefined
+    exception for unknown registers. This mechanism of injecting undefined
+    exceptions also prints a warning message for the host kernel; for example,
+    when a guest tries to access PMSIDR_EL1:
+    
+    [    2.691830] kvm [142]: Unsupported guest sys_reg access at: 80009e78 [800003c5]
+    [    2.691830]  { Op0( 3), Op1( 0), CRn( 9), CRm( 9), Op2( 7), func_read },
+    
+    This is unnecessary, because KVM has explicitly configured trapping of
+    those registers and is well aware of their existence. Prevent the warning
+    by adding the SPE registers to the list of registers that KVM emulates.
+    The access function will inject the undefined exception.
+    
+    Signed-off-by: Alexandru Elisei <alexandru.elisei@arm.com>
+    Signed-off-by: Marc Zyngier <maz@kernel.org>
+    Link: https://lore.kernel.org/r/20210409152154.198566-2-alexandru.elisei@arm.com
+
+commit 46094049a49be777f12a9589798f7c70b90cd03f
+Author: Tudor Ambarus <tudor.ambarus@linaro.org>
+Date:   Fri Apr 2 11:20:30 2021 +0300
+
+    Revert "mtd: spi-nor: macronix: Add support for mx25l51245g"
+    
+    This reverts commit 04b8edad262eec0d153005973dfbdd83423c0dcb.
+    
+    mx25l51245g and mx66l51235l have the same flash ID. The flash
+    detection returns the first entry in the flash_info array that
+    matches the flash ID that was read, thus for the 0xc2201a ID,
+    mx25l51245g was always hit, introducing a regression for
+    mx66l51235l.
+    
+    If one wants to differentiate the flash names, a better fix would be
+    to differentiate between the two at run-time, depending on SFDP,
+    and choose the correct name from a list of flash names, depending on
+    the SFDP differentiator.
+    
+    Fixes: 04b8edad262e ("mtd: spi-nor: macronix: Add support for mx25l51245g")
+    Signed-off-by: Tudor Ambarus <tudor.ambarus@microchip.com>
+    Acked-by: Pratyush Yadav <p.yadav@ti.com>
+    Cc: stable@vger.kernel.org
+    Link: https://lore.kernel.org/r/20210402082031.19055-2-tudor.ambarus@microchip.com
+
+commit be94215be1ab19e5d38f50962f611c88d4bfc83a
+Author: Xiang Chen <chenxiang66@hisilicon.com>
+Date:   Thu Apr 1 15:34:46 2021 +0800
+
+    mtd: spi-nor: core: Fix an issue of releasing resources during read/write
+    
+    If rmmod the driver during read or write, the driver will release the
+    resources which are used during read or write, so it is possible to
+    refer to NULL pointer.
+    
+    Use the testcase "mtd_debug read /dev/mtd0 0xc00000 0x400000 dest_file &
+    sleep 0.5;rmmod spi_hisi_sfc_v3xx.ko", the issue can be reproduced in
+    hisi_sfc_v3xx driver.
+    
+    To avoid the issue, fill the interface _get_device and _put_device of
+    mtd_info to grab the reference to the spi controller driver module, so
+    the request of rmmod the driver is rejected before read/write is finished.
+    
+    Fixes: b199489d37b2 ("mtd: spi-nor: add the framework for SPI NOR")
+    Signed-off-by: Xiang Chen <chenxiang66@hisilicon.com>
+    Signed-off-by: Yicong Yang <yangyicong@hisilicon.com>
+    Signed-off-by: Tudor Ambarus <tudor.ambarus@microchip.com>
+    Tested-by: Michael Walle <michael@walle.cc>
+    Tested-by: Tudor Ambarus <tudor.ambarus@microchip.com>
+    Reviewed-by: Michael Walle <michael@walle.cc>
+    Cc: stable@vger.kernel.org
+    Link: https://lore.kernel.org/r/1617262486-4223-1-git-send-email-yangyicong@hisilicon.com
+
+commit 31d8df9f4ae540bee25ca963a8c8b6847867a3d0
+Merge: aa87e31757e8 a503d1628c9c
+Author: Greg Kroah-Hartman <gregkh@linuxfoundation.org>
+Date:   Sun Apr 11 08:53:17 2021 +0200
+
+    Merge tag 'mhi-for-v5.13' of git://git.kernel.org/pub/scm/linux/kernel/git/mani/mhi into char-misc-next
+    
+    Manivannan writes:
+    
+    MHI changes for v5.13
+    
+    core:
+    
+    - Added support for Flash Programmer execution environment which allows the
+      host machine (like x86) to flash the modem firmware to NAND or eMMC in the
+      modem. The MHI bus will expose EDL channels (34, 35) and then the opensource
+      QDL tool [1] can be used to flash the firmware from the host.
+    - Added an internal helper for polling the MHI registers with a retry interval.
+      This helper is used now to poll for the MHI ready state in MHI STATUS
+      register.
+    - Various fixes for issues found during the bringup of SDX24/SDX55 based Quectel
+      and Telit modems.
+    - Updates to the Execution environment handling for proper downloading of the
+      AMSS image from SBL (Secondary Bootloader) mode.
+    - Added support for sending STOP channel command to the MHI device and also made
+      changes to the MHI core for proper handling of stop and restart.
+    - Fixed the runtime_pm handling in the core by forcing the device to be in wake
+      mode until TX completion and allowing it to suspend for RX.
+    - Added sanity checks for values read from the device to avoid crash if those
+      are corrupted somehow.
+    - Fixed warnings generated by sparse (W=2)
+    - Couple of kernel doc cleanups in mhi.h
+    
+    pci_generic:
+    
+    - Added support for runtime PM and generic PM
+    - Added Firehose channels for flashing the firmware
+    - Added support for modems such as Quectel EM1XXGR-L, SDX24, SDX65, Foxconn
+      T99W175 exposing relevant channels.
+    
+    [1] https://git.linaro.org/landing-teams/working/qualcomm/qdl.git
+    
+    * tag 'mhi-for-v5.13' of git://git.kernel.org/pub/scm/linux/kernel/git/mani/mhi: (49 commits)
+      bus: mhi: fix typo in comments for struct mhi_channel_config
+      bus: mhi: core: Fix shadow declarations
+      bus: mhi: pci_generic: Constify mhi_controller_config struct definitions
+      bus: mhi: pci_generic: Introduce Foxconn T99W175 support
+      bus: mhi: core: Sanity check values from remote device before use
+      bus: mhi: pci_generic: Add FIREHOSE channels
+      bus: mhi: pci_generic: Implement PCI shutdown callback
+      bus: mhi: Improve documentation on channel transfer setup APIs
+      bus: mhi: core: Remove __ prefix for MHI channel unprepare function
+      bus: mhi: core: Check channel execution environment before issuing reset
+      bus: mhi: core: Clear configuration from channel context during reset
+      bus: mhi: core: Hold device wake for channel update commands
+      bus: mhi: core: Update debug messages to use client device
+      bus: mhi: core: Improvements to the channel handling state machine
+      bus: mhi: core: Clear context for stopped channels from remove()
+      bus: mhi: core: Allow sending the STOP channel command
+      bus: mhi: pci_generic: Add SDX65 based modem support
+      bus: mhi: core: Remove pre_init flag used for power purposes
+      bus: mhi: pm: reduce PM state change verbosity
+      bus: mhi: core: Fix MHI runtime_pm behavior
+      ...
+
+commit aa87e31757e82f686bb07544a2dec845bd700e5e
+Merge: 19ab233989d0 b575a7673e3d
+Author: Greg Kroah-Hartman <gregkh@linuxfoundation.org>
+Date:   Sun Apr 11 08:52:09 2021 +0200
+
+    Merge tag 'misc-habanalabs-next-2021-04-10' of https://git.kernel.org/pub/scm/linux/kernel/git/ogabbay/linux into char-misc-next
+    
+    Oded writes:
+    
+    This tag contains habanalabs driver changes for v5.13:
+    
+    - Add support to reset device after the user closes the file descriptor.
+      Because we support a single user, we can reset the device (if needs to)
+      after a user closes its file descriptor to make sure the device is in
+      idle and clean state for the next user.
+    
+    - Add a new feature to allow the user to wait on interrupt. This is needed
+      for future ASICs
+    
+    - Replace GFP_ATOMIC with GFP_KERNEL wherever possible and add code to
+      support failure of allocating with GFP_ATOMIC.
+    
+    - Update code to support the latest firmware image:
+      - More security features are done in the firmware
+      - Remove hard-coded assumptions and replace them with values that are
+        sent to the firmware on loading.
+      - Print device unusable error
+      - Reset device in case the communication between driver and firmware
+        gets out of sync.
+      - Support new PCI device ids for secured GAUDI.
+    
+    - Expose current power draw through the INFO IOCTL.
+    
+    - Support resetting the device upon a request from the BMC (through F/W).
+    
+    - Always use only a single MSI in GAUDI, due to H/W limitation.
+    
+    - Improve data-path code by taking out code from spinlock protection.
+    
+    - Allow user to specify custom timeout per Command Submission.
+    
+    - Some enhancements to debugfs.
+    
+    - Various minor changes and improvements.
+    
+    * tag 'misc-habanalabs-next-2021-04-10' of https://git.kernel.org/pub/scm/linux/kernel/git/ogabbay/linux: (41 commits)
+      habanalabs: print f/w boot unknown error
+      habanalabs: update to latest F/W communication header
+      habanalabs/gaudi: skip iATU if F/W security is enabled
+      habanalabs/gaudi: derive security status from pci id
+      habanalabs: move dram scrub to free sequence
+      habanalabs: send dynamic msi-x indexes to f/w
+      habanalabs/gaudi: clear QM errors only if not in stop_on_err mode
+      habanalabs: support DEVICE_UNUSABLE error indication from FW
+      habanalabs: use strscpy instead of sprintf and strlcpy
+      habanalabs: remove the store jobs array from CS IOCTL
+      habanalabs/gaudi: add debugfs to DMA from the device
+      habanalabs/gaudi: sync stream add protection to SOB reset flow
+      habanalabs: add custom timeout flag per cs
+      habanalabs: improve utilization calculation
+      habanalabs: support legacy and new pll indexes
+      habanalabs: move relevant datapath work outside cs lock
+      habanalabs: avoid soft lockup bug upon mapping error
+      habanalabs/gaudi: Update async events header
+      habanalabs/gaudi: unsecure TPC cfg status registers
+      habanalabs/gaudi: always use single-msi mode
+      ...
+
+commit 1b9e18de8d43bf798622cc365f99b41f180b446f
+Author: Fabio Aiuto <fabioaiuto83@gmail.com>
+Date:   Sat Apr 10 16:20:38 2021 +0200
+
+    staging: rtl8723bs: remove more empty if blocks after DBG_8192C deletion
+    
+    remove more empty if-blocks after DBG_8192C deletion.
+    
+    Reported-by: kernel test robot <lkp@intel.com>
+    Signed-off-by: Fabio Aiuto <fabioaiuto83@gmail.com>
+    Link: https://lore.kernel.org/r/99b111d2bac822b9dc7ff6e1cfd3d3efc62ef836.1618064275.git.fabioaiuto83@gmail.com
+    Signed-off-by: Greg Kroah-Hartman <gregkh@linuxfoundation.org>
+
+commit d6b08255f8fb0084ea78f8358b529d6d27e9c103
+Author: Fabio Aiuto <fabioaiuto83@gmail.com>
+Date:   Sat Apr 10 16:20:37 2021 +0200
+
+    staging: rtl8723bs: remove more unnecessary parentheses
+    
+    remove more unnecessary parentheses after
+    DBG_8192C deletion.
+    
+    Signed-off-by: Fabio Aiuto <fabioaiuto83@gmail.com>
+    Link: https://lore.kernel.org/r/c730d2719cb2ed385dd55811d6e205c6c31f2355.1618064275.git.fabioaiuto83@gmail.com
+    Signed-off-by: Greg Kroah-Hartman <gregkh@linuxfoundation.org>
+
+commit 1e95e1e49aee7305e110e999d5314bc7116c02c2
+Author: Fabio Aiuto <fabioaiuto83@gmail.com>
+Date:   Sat Apr 10 16:20:36 2021 +0200
+
+    staging: rtl8723bs: fix comparison to true issue
+    
+    fix following post-commit hook checkpatch issue:
+    
+    CHECK: Using comparison to true is error prone
+    136: FILE: drivers/staging/rtl8723bs/os_dep/ioctl_cfg80211.c:
+    2497:
+    +                       if (psta->dot8021xalg != 1 ||
+            psta->bpairwise_key_installed == true) {
+    
+    Signed-off-by: Fabio Aiuto <fabioaiuto83@gmail.com>
+    Link: https://lore.kernel.org/r/680d86950d760003a694f8880c0a912a9d815a5e.1618064275.git.fabioaiuto83@gmail.com
+    Signed-off-by: Greg Kroah-Hartman <gregkh@linuxfoundation.org>
+
+commit 05c19e212a5d46c40ec0542d68bb1b2814c87af0
+Author: Fabio Aiuto <fabioaiuto83@gmail.com>
+Date:   Sat Apr 10 16:20:35 2021 +0200
+
+    staging: rtl8723bs: remove empty else block in os_dep/ioctl_cfg80211.c
+    
+    remove empty else-block
+    
+    Signed-off-by: Fabio Aiuto <fabioaiuto83@gmail.com>
+    Link: https://lore.kernel.org/r/1bee993834410c2c11a6799e1868589efc1334f6.1618064275.git.fabioaiuto83@gmail.com
+    Signed-off-by: Greg Kroah-Hartman <gregkh@linuxfoundation.org>
+
+commit 279fa77760fb621694769cdde27f7bd54e686a95
+Author: Fabio Aiuto <fabioaiuto83@gmail.com>
+Date:   Sat Apr 10 16:20:34 2021 +0200
+
+    staging: rtl8723bs: remove unnecessary parentheses in os_dep/ioctl_cfg80211.c
+    
+    fix following post-commit hook checkpatch issue:
+    
+    WARNING: braces {} are not necessary for single statement blocks
+    94: FILE: drivers/staging/rtl8723bs/os_dep/ioctl_cfg80211.c:1225:
+    +               if (pwdev_priv->scan_request->wiphy == pwdev_priv->rtw_wdev->wiphy)
+                    {
+                            cfg80211_scan_done(pwdev_priv->scan_request, &info);
+                    }
+    
+    Signed-off-by: Fabio Aiuto <fabioaiuto83@gmail.com>
+    Link: https://lore.kernel.org/r/fabc590b9f74f687cc0f7ea978577f0357df2974.1618064275.git.fabioaiuto83@gmail.com
+    Signed-off-by: Greg Kroah-Hartman <gregkh@linuxfoundation.org>
+
+commit 5bb62a191be0ee516bb5314554fa14498d9eba53
+Author: Fabio Aiuto <fabioaiuto83@gmail.com>
+Date:   Sat Apr 10 16:20:33 2021 +0200
+
+    staging: rtl8723bs: put constant on the right side of a test in os_dep/ioctl_cfg80211.c
+    
+    fix following post-commit hook checkpatch issue:
+    
+    CHECK: Comparison to NULL could be written "psta"
     72: FILE: drivers/staging/rtl8723bs/os_dep/ioctl_cfg80211.c:854:
     +                       if (psta != NULL) {
     
@@ -2318435,647 +2319030,3 @@ Date:   Wed Jan 15 13:21:35 2020 +0000
     
     The issue boils down to when we are logging inodes that conflict (that
     had the name of any inode we need to log during the fsync operation), we
-    keep logging them even if they were already logged before, and after
-    that we check if there's any other inode that conflicts with them and
-    then add it again to the list of inodes to log. Skipping already logged
-    inodes fixes the issue.
-    
-    Consider the following example:
-    
-      $ mkfs.btrfs -f /dev/sdb
-      $ mount /dev/sdb /mnt
-    
-      $ mkdir /mnt/testdir                           # inode 257
-    
-      $ touch /mnt/testdir/zz                        # inode 258
-      $ ln /mnt/testdir/zz /mnt/testdir/zz_link
-    
-      $ touch /mnt/testdir/a                         # inode 259
-    
-      $ sync
-    
-      # The following 3 renames achieve the same result as a rename exchange
-      # operation (<rename_exchange> /mnt/testdir/zz_link to /mnt/testdir/a).
-    
-      $ mv /mnt/testdir/a /mnt/testdir/a/tmp
-      $ mv /mnt/testdir/zz_link /mnt/testdir/a
-      $ mv /mnt/testdir/a/tmp /mnt/testdir/zz_link
-    
-      # The following rename and file creation give the same result as a
-      # rename whiteout operation (<rename_whiteout> zz to a2).
-    
-      $ mv /mnt/testdir/zz /mnt/testdir/a2
-      $ touch /mnt/testdir/zz                        # inode 260
-    
-      $ xfs_io -c fsync /mnt/testdir/zz
-        --> results in the infinite loop
-    
-    The following steps happen:
-    
-    1) When logging inode 260, we find that its reference named "zz" was
-       used by inode 258 in the previous transaction (through the commit
-       root), so inode 258 is added to the list of conflicting indoes that
-       need to be logged;
-    
-    2) After logging inode 258, we find that its reference named "a" was
-       used by inode 259 in the previous transaction, and therefore we add
-       inode 259 to the list of conflicting inodes to be logged;
-    
-    3) After logging inode 259, we find that its reference named "zz_link"
-       was used by inode 258 in the previous transaction - we add inode 258
-       to the list of conflicting inodes to log, again - we had already
-       logged it before at step 3. After logging it again, we find again
-       that inode 259 conflicts with him, and we add again 259 to the list,
-       etc - we end up repeating all the previous steps.
-    
-    So fix this by skipping logging of conflicting inodes that were already
-    logged.
-    
-    Fixes: 6b5fc433a7ad67 ("Btrfs: fix fsync after succession of renames of different files")
-    CC: stable@vger.kernel.org # 5.1+
-    Signed-off-by: Filipe Manana <fdmanana@suse.com>
-    Reviewed-by: Josef Bacik <josef@toxicpanda.com>
-    Signed-off-by: David Sterba <dsterba@suse.com>
-
-commit d62b23c94952e78211a383b7d90ef0afbd9a3717
-Author: Josef Bacik <josef@toxicpanda.com>
-Date:   Fri Jan 17 08:57:51 2020 -0500
-
-    btrfs: set trans->drity in btrfs_commit_transaction
-    
-    If we abort a transaction we have the following sequence
-    
-    if (!trans->dirty && list_empty(&trans->new_bgs))
-            return;
-    WRITE_ONCE(trans->transaction->aborted, err);
-    
-    The idea being if we didn't modify anything with our trans handle then
-    we don't really need to abort the whole transaction, maybe the other
-    trans handles are fine and we can carry on.
-    
-    However in the case of create_snapshot we add a pending_snapshot object
-    to our transaction and then commit the transaction.  We don't actually
-    modify anything.  sync() behaves the same way, attach to an existing
-    transaction and commit it.  This means that if we have an IO error in
-    the right places we could abort the committing transaction with our
-    trans->dirty being not set and thus not set transaction->aborted.
-    
-    This is a problem because in the create_snapshot() case we depend on
-    pending->error being set to something, or btrfs_commit_transaction
-    returning an error.
-    
-    If we are not the trans handle that gets to commit the transaction, and
-    we're waiting on the commit to happen we get our return value from
-    cur_trans->aborted.  If this was not set to anything because sync() hit
-    an error in the transaction commit before it could modify anything then
-    cur_trans->aborted would be 0.  Thus we'd return 0 from
-    btrfs_commit_transaction() in create_snapshot.
-    
-    This is a problem because we then try to do things with
-    pending_snapshot->snap, which will be NULL because we didn't create the
-    snapshot, and then we'll get a NULL pointer dereference like the
-    following
-    
-    "BUG: kernel NULL pointer dereference, address: 00000000000001f0"
-    RIP: 0010:btrfs_orphan_cleanup+0x2d/0x330
-    Call Trace:
-     ? btrfs_mksubvol.isra.31+0x3f2/0x510
-     btrfs_mksubvol.isra.31+0x4bc/0x510
-     ? __sb_start_write+0xfa/0x200
-     ? mnt_want_write_file+0x24/0x50
-     btrfs_ioctl_snap_create_transid+0x16c/0x1a0
-     btrfs_ioctl_snap_create_v2+0x11e/0x1a0
-     btrfs_ioctl+0x1534/0x2c10
-     ? free_debug_processing+0x262/0x2a3
-     do_vfs_ioctl+0xa6/0x6b0
-     ? do_sys_open+0x188/0x220
-     ? syscall_trace_enter+0x1f8/0x330
-     ksys_ioctl+0x60/0x90
-     __x64_sys_ioctl+0x16/0x20
-     do_syscall_64+0x4a/0x1b0
-    
-    In order to fix this we need to make sure anybody who calls
-    commit_transaction has trans->dirty set so that they properly set the
-    trans->transaction->aborted value properly so any waiters know bad
-    things happened.
-    
-    This was found while I was running generic/475 with my modified
-    fsstress, it reproduced within a few runs.  I ran with this patch all
-    night and didn't see the problem again.
-    
-    CC: stable@vger.kernel.org # 4.4+
-    Signed-off-by: Josef Bacik <josef@toxicpanda.com>
-    Reviewed-by: David Sterba <dsterba@suse.com>
-    Signed-off-by: David Sterba <dsterba@suse.com>
-
-commit 889bfa39086e86b52fcfaa04d72c95eaeb12f9a5
-Author: Josef Bacik <josef@toxicpanda.com>
-Date:   Fri Jan 17 09:12:45 2020 -0500
-
-    btrfs: drop log root for dropped roots
-    
-    If we fsync on a subvolume and create a log root for that volume, and
-    then later delete that subvolume we'll never clean up its log root.  Fix
-    this by making switch_commit_roots free the log for any dropped roots we
-    encounter.  The extra churn is because we need a btrfs_trans_handle, not
-    the btrfs_transaction.
-    
-    CC: stable@vger.kernel.org # 5.4+
-    Reviewed-by: Filipe Manana <fdmanana@suse.com>
-    Signed-off-by: Josef Bacik <josef@toxicpanda.com>
-    Signed-off-by: David Sterba <dsterba@suse.com>
-
-commit 668e48af7a94985be7cf3b97a860d9819271d8bf
-Author: Anand Jain <anand.jain@oracle.com>
-Date:   Mon Jan 6 19:38:31 2020 +0800
-
-    btrfs: sysfs, add devid/dev_state kobject and device attributes
-    
-    New sysfs attributes that track the filesystem status of devices, stored
-    in the per-filesystem directory in /sys/fs/btrfs/FSID/devinfo . There's
-    a directory for each device, with name corresponding to the numerical
-    device id.
-    
-      in_fs_metadata    - device is in the list of fs metadata
-      missing           - device is missing (no device node or block device)
-      replace_target    - device is target of replace
-      writeable         - writes from fs are allowed
-    
-    These attributes reflect the state of the device::dev_state and created
-    at mount time.
-    
-    Sample output:
-      $ pwd
-       /sys/fs/btrfs/6e1961f1-5918-4ecc-a22f-948897b409f7/devinfo/1/
-      $ ls
-        in_fs_metadata  missing  replace_target  writeable
-      $ cat missing
-        0
-    
-    The output from these attributes are 0 or 1. 0 indicates unset and 1
-    indicates set.  These attributes are readonly.
-    
-    It is observed that the device delete thread and sysfs read thread will
-    not race because the delete thread calls sysfs kobject_put() which in
-    turn waits for existing sysfs read to complete.
-    
-    Note for device replace devid swap:
-    
-    During the replace the target device temporarily assumes devid 0 before
-    assigning the devid of the soruce device.
-    
-    In btrfs_dev_replace_finishing() we remove source sysfs devid using the
-    function btrfs_sysfs_remove_devices_attr(), so after that call
-    kobject_rename() to update the devid in the sysfs.  This adds and calls
-    btrfs_sysfs_update_devid() helper function to update the device id.
-    
-    Signed-off-by: Anand Jain <anand.jain@oracle.com>
-    Reviewed-by: David Sterba <dsterba@suse.com>
-    [ update changelog ]
-    Signed-off-by: David Sterba <dsterba@suse.com>
-
-commit 1776ad172e1ff09d4aa57daac74c56b4e1b0c636
-Author: Nikolay Borisov <nborisov@suse.com>
-Date:   Tue Nov 19 14:05:53 2019 +0200
-
-    btrfs: Refactor btrfs_rmap_block to improve readability
-    
-    Move variables to appropriate scope. Remove last BUG_ON in the function
-    and rework error handling accordingly. Make the duplicate detection code
-    more straightforward. Use in_range macro. And give variables more
-    descriptive name by explicitly distinguishing between IO stripe size
-    (size recorded in the chunk item) and data stripe size (the size of
-    an actual stripe, constituting a logical chunk/block group).
-    
-    Signed-off-by: Nikolay Borisov <nborisov@suse.com>
-    Reviewed-by: David Sterba <dsterba@suse.com>
-    Signed-off-by: David Sterba <dsterba@suse.com>
-
-commit bf2e2eb060fa29dd892fa42dd0a03f130815acf0
-Author: Nikolay Borisov <nborisov@suse.com>
-Date:   Tue Dec 10 20:00:45 2019 +0200
-
-    btrfs: Add self-tests for btrfs_rmap_block
-    
-    Add RAID1 and single testcases to verify that data stripes are excluded
-    from super block locations and that the address mapping is valid.
-    
-    Signed-off-by: Nikolay Borisov <nborisov@suse.com>
-    Reviewed-by: David Sterba <dsterba@suse.com>
-    [ update changelog ]
-    Signed-off-by: David Sterba <dsterba@suse.com>
-
-commit b3ad2c17fd80f2db3b824c28691adaaa4ffa2fc4
-Author: Nikolay Borisov <nborisov@suse.com>
-Date:   Tue Nov 19 14:05:51 2019 +0200
-
-    btrfs: selftests: Add support for dummy devices
-    
-    Add basic infrastructure to create and link dummy btrfs_devices. This
-    will be used in the pending btrfs_rmap_block test which deals with
-    the block groups.
-    
-    Calling btrfs_alloc_dummy_device will link the newly created device to
-    the passed fs_info and the test framework will free them once the test
-    is finished.
-    
-    Signed-off-by: Nikolay Borisov <nborisov@suse.com>
-    Reviewed-by: David Sterba <dsterba@suse.com>
-    Signed-off-by: David Sterba <dsterba@suse.com>
-
-commit 96a14336bd8fc13cc3db036a5745acdf3bc185f4
-Author: Nikolay Borisov <nborisov@suse.com>
-Date:   Tue Dec 10 19:57:51 2019 +0200
-
-    btrfs: Move and unexport btrfs_rmap_block
-    
-    It's used only during initial block group reading to map physical
-    address of super block to a list of logical ones. Make it private to
-    block-group.c, add proper kernel doc and ensure it's exported only for
-    tests.
-    
-    Signed-off-by: Nikolay Borisov <nborisov@suse.com>
-    Reviewed-by: David Sterba <dsterba@suse.com>
-    Signed-off-by: David Sterba <dsterba@suse.com>
-
-commit 68c467cbb2f389b6c933e235bce0d1756fc8cc34
-Author: David Sterba <dsterba@suse.com>
-Date:   Mon Dec 16 20:00:48 2019 +0100
-
-    btrfs: separate definition of assertion failure handlers
-    
-    There's a report where objtool detects unreachable instructions, eg.:
-    
-      fs/btrfs/ctree.o: warning: objtool: btrfs_search_slot()+0x2d4: unreachable instruction
-    
-    This seems to be a false positive due to compiler version. The cause is
-    in the ASSERT macro implementation that does the conditional check as
-    IS_DEFINED(CONFIG_BTRFS_ASSERT) and not an #ifdef.
-    
-    To avoid that, use the ifdefs directly.
-    
-    There are still 2 reports that aren't fixed:
-    
-      fs/btrfs/extent_io.o: warning: objtool: __set_extent_bit()+0x71f: unreachable instruction
-      fs/btrfs/relocation.o: warning: objtool: find_data_references()+0x4e0: unreachable instruction
-    
-    Co-developed-by: Josh Poimboeuf <jpoimboe@redhat.com>
-    Signed-off-by: Josh Poimboeuf <jpoimboe@redhat.com>
-    Reported-by: Randy Dunlap <rdunlap@infradead.org>
-    Signed-off-by: David Sterba <dsterba@suse.com>
-
-commit 18c48e6d5bb21558ea7f9bcc8e263b83fbad127a
-Author: Tony Lindgren <tony@atomide.com>
-Date:   Thu Dec 12 09:46:12 2019 -0800
-
-    ARM: dts: Configure interconnect target module for omap4 sham
-    
-    We can now probe devices with device tree only configuration using
-    ti-sysc interconnect target module driver. Let's configure the
-    module, but keep the legacy "ti,hwmods" peroperty to avoid new boot
-    time warnings. The legacy property will be removed in later patches
-    together with the legacy platform data.
-    
-    Cc: Tero Kristo <t-kristo@ti.com>
-    Signed-off-by: Tony Lindgren <tony@atomide.com>
-
-commit 30c2d7ca3fbcee7920979097b2d9bd5b0114ff68
-Author: Tony Lindgren <tony@atomide.com>
-Date:   Thu Dec 12 09:46:11 2019 -0800
-
-    ARM: dts: Configure omap5 rng to probe with ti-sysc
-    
-    This is similar to dra7 and omap4 with different clock naming
-    and module address.
-    
-    Cc: devicetree@vger.kernel.org
-    Cc: Rob Herring <robh+dt@kernel.org>
-    Signed-off-by: Tony Lindgren <tony@atomide.com>
-
-commit fbb8bb8370f6fdaaaccf85201f4ee2a665aae42d
-Author: Tony Lindgren <tony@atomide.com>
-Date:   Thu Dec 12 09:46:11 2019 -0800
-
-    ARM: dts: Configure omap4 rng to probe with ti-sysc
-    
-    Add RNG interconnect data for omap4 similar to what dra7 has. The
-    clock is OMAP4_CM_L4SEC_RNG_CLKCTRL_OFFSET at offset address 0x01c0,
-    which matches what dra7 also has with DRA7_L4SEC_CLKCTRL_INDEX(0x1c0).
-    
-    Note that we need to also add the related l4_secure clock entries.
-    I've only added RNG, the others can be added as they get tested.
-    They are probably very similar to what we already have for dra7
-    in dra7_l4sec_clkctrl_regs[].
-    
-    With the clock tagged CLKF_SOC_NONSEC, clock is set disabled for secure
-    devices and clk_get() will fail. Additionally we disable the RNG target
-    module on droid4 to avoid introducing new boot time warnings.
-    
-    Cc: devicetree@vger.kernel.org
-    Cc: Rob Herring <robh+dt@kernel.org>
-    Signed-off-by: Tony Lindgren <tony@atomide.com>
-
-commit 723a567f43b8ffa8089009bc8a260cc6f963661e
-Author: Tony Lindgren <tony@atomide.com>
-Date:   Thu Dec 12 09:46:10 2019 -0800
-
-    ARM: dts: Add missing omap5 secure clocks
-    
-    The secure clocks on omap5 are similar to what we already have for dra7
-    with dra7_l4sec_clkctrl_regs and documented in the omap5432 TRM in
-    "Table 3-1044. CORE_CM_CORE Registers Mapping Summary".
-    
-    The secure clocks are part of the l4per clock manager. As the l4per
-    clock manager has now two clock domains as children, let's also update
-    the l4per clockdomain node name to follow the "clock" node naming with
-    a domain specific compatible property.
-    
-    Compared to omap4, omap5 has more clocks working in hardare autogating
-    mode.
-    
-    Cc: devicetree@vger.kernel.org
-    Cc: Rob Herring <robh+dt@kernel.org>
-    Acked-by: Stephen Boyd <sboyd@kernel.org>
-    Signed-off-by: Tony Lindgren <tony@atomide.com>
-
-commit cfcbc2dbb70826b91aa45ae37168b2db2aac1803
-Author: Tony Lindgren <tony@atomide.com>
-Date:   Thu Dec 12 09:46:10 2019 -0800
-
-    ARM: dts: Add missing omap4 secure clocks
-    
-    The secure clocks on omap4 are similar to what we already have for dra7
-    in dra7_l4sec_clkctrl_regs and documented in the omap4460 TRM "Table
-    3-1346 L4PER_CM2 Registers Mapping Summary".
-    
-    The secure clocks are part of the l4_per clock manager. As the l4_per
-    clock manager has now two clock domains as children, let's also update
-    the l4_per clockdomain node name to follow the "clock" node naming with
-    a domain specific compatible property.
-    
-    Cc: devicetree@vger.kernel.org
-    Cc: Rob Herring <robh+dt@kernel.org>
-    Acked-by: Stephen Boyd <sboyd@kernel.org>
-    Signed-off-by: Tony Lindgren <tony@atomide.com>
-
-commit b0b03951544534d6d9ad4aa2787eefec988fff20
-Author: Raag Jadav <raagjadav@gmail.com>
-Date:   Sun Jan 19 16:58:59 2020 +0530
-
-    ARM: dts: am43x-epos-evm: set data pin directions for spi0 and spi1
-    
-    Set d0 and d1 pin directions for spi0 and spi1 as per their pinmux.
-    
-    Signed-off-by: Raag Jadav <raagjadav@gmail.com>
-    Signed-off-by: Tony Lindgren <tony@atomide.com>
-
-commit 3543d7ddd55fe12c37e8a9db846216c51846015b
-Author: Marc Zyngier <maz@kernel.org>
-Date:   Thu Jan 23 14:51:12 2020 +0000
-
-    arm64: dts: fast models: Fix FVP PCI interrupt-map property
-    
-    The interrupt map for the FVP's PCI node is missing the
-    parent-unit-address cells for each of the INTx entries, leading to the
-    kernel code failing to parse the entries correctly.
-    
-    Add the missing zero cells, which are pretty useless as far as the GIC
-    is concerned, but that the spec requires. This allows INTx to be usable
-    on the model, and VFIO to work correctly.
-    
-    Fixes: fa083b99eb28 ("arm64: dts: fast models: Add DTS fo Base RevC FVP")
-    Signed-off-by: Marc Zyngier <maz@kernel.org>
-    Signed-off-by: Sudeep Holla <sudeep.holla@arm.com>
-
-commit c37baa06f8a970e4a533d41f7d33e5e57de5ad25
-Author: Andrew F. Davis <afd@ti.com>
-Date:   Wed Jan 22 12:20:17 2020 -0500
-
-    ARM: OMAP2+: Fix undefined reference to omap_secure_init
-    
-    omap_secure_init() is now called from all OMAP2+ platforms during their
-    init_early() call. This function is in omap-secure.o so include that
-    in the build for these platforms.
-    
-    Fixes: db711893eac8 ("ARM: OMAP2+: Add omap_secure_init callback hook for secure initialization")
-    Reported-by: Dan Murphy <dmurphy@ti.com>
-    Signed-off-by: Andrew F. Davis <afd@ti.com>
-    Tested-by: Dan Murphy <dmurphy@ti.com>
-    Signed-off-by: Tony Lindgren <tony@atomide.com>
-
-commit 81563bed1e11a184a753148c0e7dfc5e26a71981
-Author: Ooi, Joyce <joyce.ooi@intel.com>
-Date:   Sat Jan 4 01:01:55 2020 +0800
-
-    MAINTAINERS: Replace Tien Hock Loh as Altera PIO maintainer
-    
-    This patch is to replace Tien Hock Loh as Altera PIO maintainer as he
-    has moved to a different role.
-    
-    Signed-off-by: Ooi, Joyce <joyce.ooi@intel.com>
-    Link: https://lore.kernel.org/r/20200103170155.100743-1-joyce.ooi@intel.com
-    Acked-by: Tien Hock Loh <tien.hock.loh@intel.com>
-    Signed-off-by: Linus Walleij <linus.walleij@linaro.org>
-
-commit 207270dd0b2d593a8b92043c9bcdabb42111fcc3
-Author: Dan Callaghan <dan.callaghan@opengear.com>
-Date:   Tue Jan 21 10:12:17 2020 +1000
-
-    gpiolib: hold gpio devices lock until ->descs array is initialised
-    
-    If a driver consuming the GPIO chip is being probed at the same time as
-    the GPIO driver is registering the chip, it is possible for the
-    consuming driver to see the ->descs array in an uninitialised state.
-    For example, the gpio-keys-polled driver can fail like this:
-    
-        kernel: gpiod_request: invalid GPIO (no device)
-        kernel: gpio-keys-polled PRP0001:07: failed to get gpio: -22
-        kernel: gpio-keys-polled: probe of PRP0001:07 failed with error -22
-    
-    This patch makes gpiochip_add() hold the lock protecting gpio_devices
-    until it has finished setting desc->gdev on the newly inserted list
-    entry.
-    
-    Signed-off-by: Dan Callaghan <dan.callaghan@opengear.com>
-    Link: https://lore.kernel.org/r/20200121001216.15964-1-dan.callaghan@opengear.com
-    Signed-off-by: Linus Walleij <linus.walleij@linaro.org>
-
-commit 0d311d8b93cfc8ab36aa11f09e15a5fe87147c02
-Author: Sachin agarwal <asachin591@gmail.com>
-Date:   Sat Jan 18 16:23:19 2020 +0530
-
-    gpio: aspeed-sgpio: fixed typos
-    
-    This fixes some various typos.
-    
-    Signed-off-by: Sachin Agarwal <asachin591@gmail.com>
-    Link: https://lore.kernel.org/r/20200118105319.68637-1-sachinagarwal@sachins-MacBook-2.local
-    Signed-off-by: Linus Walleij <linus.walleij@linaro.org>
-
-commit 06e26b75f5e613b400116fdb7ff6206a681ab271
-Author: Peng Fan <peng.fan@nxp.com>
-Date:   Wed Dec 18 12:43:53 2019 +0000
-
-    pinctrl: mvebu: armada-37xx: use use platform api
-    
-    platform_irq_count() and platform_get_irq() is the more generic
-    way (independent of device trees) to determine the count of available
-    interrupts. So use this instead.
-    
-    As platform_irq_count() might return an error code (which
-    of_irq_count doesn't) some additional handling is necessary.
-    
-    Signed-off-by: Peng Fan <peng.fan@nxp.com>
-    Link: https://lore.kernel.org/r/1576672860-14420-1-git-send-email-peng.fan@nxp.com
-    Signed-off-by: Linus Walleij <linus.walleij@linaro.org>
-
-commit 322e929d196c27fa1bd50b389b800e9c30419bde
-Merge: 18451f9f9e58 c052bf82c6b0
-Author: Rafael J. Wysocki <rafael.j.wysocki@intel.com>
-Date:   Thu Jan 23 16:00:56 2020 +0100
-
-    Merge back new material related to system-wide PM for v5.6.
-
-commit 72780ce5f1a4189f3c8dcfb1c596c65146452668
-Author: Linus Walleij <linusw@kernel.org>
-Date:   Mon Jan 13 23:08:00 2020 +0100
-
-    gpio: Drop the chained IRQ handler assign function
-    
-    gpiochip_set_chained_irqchip() would assign a chained handler
-    to a GPIO chip. We now populate struct gpio_irq_chip for all
-    chained GPIO irqchips so drop this function.
-    
-    Cc: Andy Shevchenko <andriy.shevchenko@linux.intel.com>
-    Signed-off-by: Linus Walleij <linus.walleij@linaro.org>
-    Link: https://lore.kernel.org/r/20200113220800.77817-1-linus.walleij@linaro.org
-    Signed-off-by: Linus Walleij <linus.walleij@linaro.org>
-
-commit d5331ec2cc6e8b79b8b0027091d1ebb395e833b5
-Author: Maxim Kiselev <bigunclemax@gmail.com>
-Date:   Wed Jan 15 10:38:11 2020 +0300
-
-    gpio: mvebu: clear irq in edge cause register before unmask edge irq
-    
-    When input GPIO set from 0 to 1, the interrupt bit asserted in the GPIO
-    Interrupt Cause Register (ICR) even if the corresponding interrupt
-    masked in the GPIO Interrupt Mask Register.
-    
-    Because interrupt mask register only affects assertion of the interrupt
-    bits in Main Interrupt Cause Register and it does not affect the
-    setting of bits in the GPIO ICR.
-    
-    So, there is problem, when we unmask interrupt with already
-    asserted bit in the GPIO ICR, then false interrupt immediately occurs
-    even if GPIO don't change their value since last unmask.
-    
-    Signed-off-by: Maxim Kiselev <bigunclemax@gmail.com>
-    Link: https://lore.kernel.org/r/20200115073811.24438-1-bigunclemax@gmail.com
-    Signed-off-by: Linus Walleij <linus.walleij@linaro.org>
-
-commit 1697d98124819aab09b86602978bd4f50e101e2d
-Author: Bingbu Cao <bingbu.cao@intel.com>
-Date:   Sun Jan 19 05:26:55 2020 +0100
-
-    media: staging/intel-ipu3: remove TODO item about acronyms
-    
-    The Imgu acronyms are moved from header file into Document by previous
-    commit b8726aea59de ("media: ipu3: update meta format documentation"), so
-    the item can be removed from TODO list now.
-    
-    [Sakari Ailus: Use commit [0-9a-f]{12} plus subject]
-    
-    Signed-off-by: Bingbu Cao <bingbu.cao@intel.com>
-    Signed-off-by: Sakari Ailus <sakari.ailus@linux.intel.com>
-    Signed-off-by: Mauro Carvalho Chehab <mchehab+huawei@kernel.org>
-
-commit 5adf3edde812e1eeef2492893b0e88224695ba03
-Author: Sakari Ailus <sakari.ailus@linux.intel.com>
-Date:   Mon Oct 21 09:29:26 2019 +0200
-
-    media: v4l2-fwnode: Print the node name while parsing endpoints
-    
-    Print the node name during endpoint parsing for better debuggability.
-    
-    Signed-off-by: Sakari Ailus <sakari.ailus@linux.intel.com>
-    Signed-off-by: Mauro Carvalho Chehab <mchehab+huawei@kernel.org>
-
-commit eec6d97d6da400226529f4748fb8998bb69a5bbf
-Author: Anson Huang <Anson.Huang@nxp.com>
-Date:   Wed Jan 15 09:39:07 2020 +0800
-
-    pinctrl: freescale: Add i.MX8MP pinctrl driver support
-    
-    Add the pinctrl driver support for i.MX8MP.
-    
-    Signed-off-by: Anson Huang <Anson.Huang@nxp.com>
-    Reviewed-by: Abel Vesa <abel.vesa@nxp.com>
-    Link: https://lore.kernel.org/r/1579052348-32167-2-git-send-email-Anson.Huang@nxp.com
-    Reviewed-by: Fabio Estevam <festevam@gmail.com>
-    Signed-off-by: Linus Walleij <linus.walleij@linaro.org>
-
-commit 0b09f98987568842422610f6622068c14e79b707
-Author: Bingbu Cao <bingbu.cao@intel.com>
-Date:   Fri Jan 17 09:18:30 2020 +0100
-
-    media: Revert "media: staging/intel-ipu3: make imgu use fixed running mode"
-    
-    This reverts commit e878742c83ec26ef256ebb6b36a4d44644548f25.
-    
-    Imgu should still keep the capability and flexibility to allow user to
-    run 2 video pipes, as the user may use the video pipe to capture still
-    frames with less system load and power than still pipe.
-    
-    Suggested-by: Tomasz Figa <tfiga@chromium.org>
-    Signed-off-by: Bingbu Cao <bingbu.cao@intel.com>
-    Signed-off-by: Sakari Ailus <sakari.ailus@linux.intel.com>
-    Signed-off-by: Mauro Carvalho Chehab <mchehab+huawei@kernel.org>
-
-commit 364efd0db7c336c6defc885e077e73e83daca999
-Author: Anson Huang <Anson.Huang@nxp.com>
-Date:   Wed Jan 15 09:39:06 2020 +0800
-
-    dt-bindings: imx: Add pinctrl binding doc for i.MX8MP
-    
-    Add binding doc for i.MX8MP pinctrl driver.
-    
-    Signed-off-by: Anson Huang <Anson.Huang@nxp.com>
-    Reviewed-by: Abel Vesa <abel.vesa@nxp.com>
-    Reviewed-by: Rob Herring <robh@kernel.org>
-    Link: https://lore.kernel.org/r/1579052348-32167-1-git-send-email-Anson.Huang@nxp.com
-    Signed-off-by: Linus Walleij <linus.walleij@linaro.org>
-
-commit a03003c528e6996b90de5b60ee2864565a917186
-Author: Julia Lawall <Julia.Lawall@inria.fr>
-Date:   Wed Jan 1 08:43:24 2020 +0100
-
-    media: mt9v111: constify copied structure
-    
-    The mt9v111_def_fmt structure is only copied into another structure,
-    so make it const.
-    
-    The opportunity for this change was found using Coccinelle.
-    
-    Signed-off-by: Julia Lawall <Julia.Lawall@inria.fr>
-    Acked-by: Jacopo Mondi <jacopo+renesas@jmondi.org>
-    Signed-off-by: Sakari Ailus <sakari.ailus@linux.intel.com>
-    Signed-off-by: Mauro Carvalho Chehab <mchehab+huawei@kernel.org>
-
-commit 366950eeb6ee7ba6693129899452e0ba890cbe4d
-Author: Kevin Hao <haokexin@gmail.com>
-Date:   Mon Jan 20 17:56:25 2020 +0800
-
-    gpiolib: Lower verbosity when allocating hierarchy irq
-    
-    In the current codes, the following 3 lines would be output to
-    the console for each irq line.
-      gpio gpiochip0: (gpio_thunderx): allocate IRQ 10, hwirq 0
-      gpio gpiochip0: (gpio_thunderx): found parent hwirq 245784
-      gpio gpiochip0: (gpio_thunderx): alloc_irqs_parent for 10 parent hwirq 245784
-    
-    In general, there are about tens of irq lines for each gpio chip,
-    and then it would emit so many insignificant log in the boot process.
-    These infos are more suitable for the dbg purpose. So change these
-    to the dbg level. With this change, about 200 lines are suppressed
-    on my Marvell cn96xx board.
-    

@@ -1,3 +1,694 @@
+    ARM: dts: sun6i: Enable USB DRC on the Mele A1000G quad
+    
+    The Mele A1000G-quad has an usb to sata bridge connected to its otg
+    controller, this commit enables support for this. Since the otg is
+    hardwired to the sata bridge it gets enabled in host only mode.
+    
+    Signed-off-by: Hans de Goede <hdegoede@redhat.com>
+    Signed-off-by: Maxime Ripard <maxime.ripard@free-electrons.com>
+
+commit 2354570da880df63da11176b5febf15648377a57
+Author: Hans de Goede <hansg@kernel.org>
+Date:   Mon Feb 16 21:55:47 2015 +0100
+
+    ARM: dts: sun5i: Enable USB DRC on UTOO P66
+    
+    Enable the OTG controller on the UTOO P66 tablet.
+    
+    Signed-off-by: Hans de Goede <hdegoede@redhat.com>
+    Signed-off-by: Maxime Ripard <maxime.ripard@free-electrons.com>
+
+commit c68d23ce258ce5ffaa5ef7bba79ced4e6e1b5421
+Author: Hans de Goede <hansg@kernel.org>
+Date:   Fri Jun 5 13:35:28 2015 +0200
+
+    ARM: dts: sun4i: Enable USB DRC on the Cubieboard
+    
+    Enable the otg/drc usb controller on the Cubieboard. Note that the
+    5V of the otg is directly connected to the general 5V, so we only use
+    the id pin.
+    
+    Signed-off-by: Hans de Goede <hdegoede@redhat.com>
+    Signed-off-by: Maxime Ripard <maxime.ripard@free-electrons.com>
+
+commit a40d6f243eda177614df1f42cd9ad837c645e7d8
+Author: Hans de Goede <hansg@kernel.org>
+Date:   Thu Mar 5 17:08:13 2015 +0100
+
+    ARM: dts: sun4i: Enable USB DRC on Chuwi V7 CW0825
+    
+    Enable the otg/drc usb controller on the Chuwi V7 CW0825 tablet.
+    
+    Signed-off-by: Hans de Goede <hdegoede@redhat.com>
+    Signed-off-by: Maxime Ripard <maxime.ripard@free-electrons.com>
+
+commit e385c09c0a64d2f440186be906e92cfb1cabfb7b
+Author: Chen-Yu Tsai <wens@kernel.org>
+Date:   Tue Jun 2 20:29:11 2015 +0800
+
+    ARM: dts: sun8i: Add support for USB controllers on A23/A33
+    
+    A23/A33 has one pair of EHCI/OHCI USB controllers. There are 2 USB PHYs,
+    one for the USB OTG controller, one for the EHCI/OHCI pair. The latter
+    may also support HSIC, though none of the available boards utilize this,
+    so this is not supported yet.
+    
+    Signed-off-by: Chen-Yu Tsai <wens@csie.org>
+    Signed-off-by: Hans de Goede <hdegoede@redhat.com>
+    Signed-off-by: Maxime Ripard <maxime.ripard@free-electrons.com>
+
+commit 4f8449b1baed5c4f6c577f1f5ef6918886583fc5
+Author: Hans de Goede <hansg@kernel.org>
+Date:   Tue Jun 2 15:37:32 2015 +0200
+
+    ARM: dts: sun8i: Add A33 usb-phy and otg nodes
+    
+    Note these are added to the sun8i-a33.dtsi file rather then to the shared
+    sun8i-a23-a33.dtsi file as both the phy and the otg controller on the a33
+    are slightly different.
+    
+    Signed-off-by: Hans de Goede <hdegoede@redhat.com>
+    Signed-off-by: Maxime Ripard <maxime.ripard@free-electrons.com>
+
+commit 5c4f81c1b436ade8dfcec82a47a15310c9456415
+Author: Hans de Goede <hansg@kernel.org>
+Date:   Mon Jun 1 19:27:34 2015 +0200
+
+    ARM: dts: sun8i: Add A23 usb-phy and otg nodes
+    
+    Note these are added to the sun8i-a23.dtsi file rather then to the shared
+    sun8i-a23-a33.dtsi file as both the phy and the otg controller on the a33
+    are slightly different.
+    
+    Signed-off-by: Hans de Goede <hdegoede@redhat.com>
+    Signed-off-by: Maxime Ripard <maxime.ripard@free-electrons.com>
+
+commit cbb3ff1d9ce35731ea51c9118e94c7ab14025437
+Author: Roman Byshko <rbyshko@gmail.com>
+Date:   Wed Oct 22 00:14:03 2014 +0200
+
+    ARM: dts: sun7i: Add USB Dual Role Controller
+    
+    Add a node for the otg/drc usb controller to sun7i-a20.dtsi
+    
+    Signed-off-by: Hans de Goede <hdegoede@redhat.com>
+    Signed-off-by: Maxime Ripard <maxime.ripard@free-electrons.com>
+
+commit d208eaf23217548e08fe31a797cdb654e0ccc94b
+Author: Hans de Goede <hansg@kernel.org>
+Date:   Mon Jun 1 13:29:49 2015 +0200
+
+    ARM: dts: sun6i: Add USB Dual Role Controller
+    
+    Add a node for the otg/drc usb controller to sun6i-a31.dtsi.
+    
+    Signed-off-by: Hans de Goede <hdegoede@redhat.com>
+    Signed-off-by: Maxime Ripard <maxime.ripard@free-electrons.com>
+
+commit 482f178cc1e4de0768372cbf7fba206fec2179ac
+Author: Hans de Goede <hansg@kernel.org>
+Date:   Mon Feb 16 19:35:36 2015 +0100
+
+    ARM: dts: sun5i: Add USB Dual Role Controller
+    
+    Add a node for the otg/drc usb controller to sun5i-a1*.dtsi.
+    
+    Signed-off-by: Hans de Goede <hdegoede@redhat.com>
+    Signed-off-by: Maxime Ripard <maxime.ripard@free-electrons.com>
+
+commit ce65037fb2a3c4f98f304833bb0ef7037ca494b2
+Author: Hans de Goede <hansg@kernel.org>
+Date:   Tue Feb 3 19:17:35 2015 +0100
+
+    ARM: dts: sun4i: Add USB Dual Role Controller
+    
+    Add a node for the otg/drc usb controller to sun4i-a10.dtsi.
+    
+    Signed-off-by: Hans de Goede <hdegoede@redhat.com>
+    Signed-off-by: Maxime Ripard <maxime.ripard@free-electrons.com>
+
+commit 8783b9c50400c6279d7c3b716637b98e83d3c933
+Author: Nibble Max <nibble.max@gmail.com>
+Date:   Mon Jun 29 11:09:42 2015 -0300
+
+    [media] SMI PCIe IR driver for DVBSky cards
+    
+    Ported from the manufacturer's source tree, available from
+    http://dvbsky.net/download/linux/media_build-bst-150211.tar.gz
+    
+    This is the second patch after a public review.
+    
+    [mchehab@osg.samsung.com: fix inconsistent identing warning]
+    Signed-off-by: Dirk Nehring <dnehring@gmx.net>
+    Reviewd-by: Nibble Max <nibble.max@gmail.com>
+    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
+
+commit f459aec2bc81a46b674901424295f8ffe5e29ad0
+Author: David Härdeman <david@hardeman.nu>
+Date:   Tue May 19 19:03:27 2015 -0300
+
+    [media] lmedm04: NEC scancode cleanup
+    
+    This changes the keymap back to the state before commit 616a4b83
+    and changes the driver to use full NEC32 scancodes following the
+    instructions provided by Malcolm Priestley <tvboxspy@gmail.com>.
+    
+    Signed-off-by: David Härdeman <david@hardeman.nu>
+    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
+
+commit 275ddb40bcf686d210d86c6718e42425a6a0bc76
+Author: David Härdeman <david@hardeman.nu>
+Date:   Tue May 19 19:03:22 2015 -0300
+
+    [media] rc-core: remove the LIRC "protocol"
+    
+    The LIRC protocol was always a bad fit and if we're ever going to expose
+    protocol numbers in a user-space API, it'd be better to get rid of the
+    LIRC "protocol" first.
+    
+    The sysfs API is kept backwards compatible by always listing the lirc
+    protocol as present and enabled.
+    
+    Signed-off-by: David Härdeman <david@hardeman.nu>
+    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
+
+commit fcb13097867757d360d5226d36ed3ffe849dc3ae
+Author: David Härdeman <david@hardeman.nu>
+Date:   Tue May 19 19:03:17 2015 -0300
+
+    [media] rc-core: use an IDA rather than a bitmap
+    
+    This patch changes rc-core to use the kernel facilities that are already
+    available for handling unique numbers instead of rolling its own bitmap
+    stuff.
+    
+    Signed-off-by: David Härdeman <david@hardeman.nu>
+    Tested-by: Stefan Lippers-Hollmann <s.l-h@gmx.de>
+    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
+
+commit a66b0c41ad277ae62a3ae6ac430a71882f899557
+Author: David Härdeman <david@hardeman.nu>
+Date:   Tue May 19 19:03:12 2015 -0300
+
+    [media] rc-core: fix remove uevent generation
+    
+    The input_dev is already gone when the rc device is being unregistered
+    so checking for its presence only means that no remove uevent will be
+    generated.
+    
+    Cc: stable@kernel.org
+    Signed-off-by: David Härdeman <david@hardeman.nu>
+    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
+
+commit 2a1e91a1595f4dec14ab16d63c6348d8fa159911
+Author: Mauro Carvalho Chehab <mchehab@kernel.org>
+Date:   Fri Jul 3 09:12:54 2015 -0300
+
+    [media] sh_vou: declare static functions as such
+    
+    drivers/media/platform/sh_vou.c:799:5: warning: no previous prototype for 'sh_vou_g_output' [-Wmissing-prototypes]
+     int sh_vou_g_output(struct file *file, void *fh, unsigned int *i)
+         ^
+    drivers/media/platform/sh_vou.c:805:5: warning: no previous prototype for 'sh_vou_s_output' [-Wmissing-prototypes]
+     int sh_vou_s_output(struct file *file, void *fh, unsigned int i)
+         ^
+    
+    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
+
+commit bf9c82278c348eb6b72496de6a3e5269aadb6b34
+Author: Ian Molton <ian.molton@codethink.co.uk>
+Date:   Wed Jun 3 10:59:53 2015 -0300
+
+    [media] media: adv7604: ability to read default input port from DT
+    
+    Adds support to the adv7604 driver for specifying the default input
+    port in the Device tree. If no value is provided, the driver will be
+    unable to select an input without help from userspace.
+    
+    Tested-by: William Towle <william.towle@codethink.co.uk>
+    Signed-off-by: Ian Molton <ian.molton@codethink.co.uk>
+    Signed-off-by: Hans Verkuil <hans.verkuil@cisco.com>
+    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
+
+commit 6a219f15a86812a226d197aa93b2806e9cecda7c
+Author: Ian Molton <ian.molton@codethink.co.uk>
+Date:   Wed Jun 3 10:59:52 2015 -0300
+
+    [media] media: adv7604: document support for ADV7612 dual HDMI input decoder
+    
+    This documentation accompanies the patch adding support for the ADV7612
+    dual HDMI decoder / repeater chip.
+    
+    Signed-off-by: Ian Molton <ian.molton@codethink.co.uk>
+    Reviewed-by: William Towle <william.towle@codethink.co.uk>
+    Signed-off-by: Hans Verkuil <hans.verkuil@cisco.com>
+    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
+
+commit 8331d30bf0ccf179c3d03d968c9ae1c8f06eafc4
+Author: William Towle <william.towle@codethink.co.uk>
+Date:   Wed Jun 3 10:59:51 2015 -0300
+
+    [media] media: adv7604: chip info and formats for ADV7612
+    
+    Add support for the ADV7612 chip as implemented on Renesas' Lager
+    board to adv7604.c, including lists for formats/colourspace/timing
+    selection and an IRQ handler.
+    
+    Signed-off-by: William Towle <william.towle@codethink.co.uk>
+    Signed-off-by: Hans Verkuil <hans.verkuil@cisco.com>
+    [hans.verkuil@cisco.com: fix merge conflicts due to regmap patch]
+    
+    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
+
+commit f862f57dae5f0555552256b67f5bfd523f97a736
+Author: Pablo Anton <pablo.anton@veo-labs.com>
+Date:   Fri Jun 19 10:23:06 2015 -0300
+
+    [media] media: i2c: ADV7604: Migrate to regmap
+    
+    This is a preliminary patch in order to add support for ALSA.
+    It replaces all current i2c access with regmap.
+    
+    Signed-off-by: Pablo Anton <pablo.anton@veo-labs.com>
+    Signed-off-by: Jean-Michel Hautbois <jean-michel.hautbois@veo-labs.com>
+    Signed-off-by: Hans Verkuil <hans.verkuil@cisco.com>
+    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
+
+commit 250121d348645675f5ade7e7ebe3fc6b46a9a2c0
+Author: Ben Dooks <ben.dooks@codethink.co.uk>
+Date:   Wed Jun 3 10:59:50 2015 -0300
+
+    [media] media: adv7180: add of match table
+    
+    Add a proper of match id for use when the device is being bound via
+    device tree, to avoid having to use the i2c old-style binding of the
+    device.
+    
+    Signed-off-by: Ben Dooks <ben.dooks@codethink.co.uk>
+    Signed-off-by: William.Towle <william.towle@codethink.co.uk>
+    Reviewed-by: Rob Taylor <rob.taylor@codethink.co.uk>
+    Signed-off-by: Hans Verkuil <hans.verkuil@cisco.com>
+    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
+
+commit c046707ff99912878ba63db5f2f2e2916ca961ce
+Author: Hans Verkuil <hverkuil@kernel.org>
+Date:   Mon Jun 15 08:33:41 2015 -0300
+
+    [media] DocBook/media: fix bad spacing in VIDIOC_EXPBUF
+    
+    The VIDIOC_EXPBUF documentation had spurious spaces that made it irritating
+    to read. Fix this.
+    
+    Signed-off-by: Hans Verkuil <hans.verkuil@cisco.com>
+    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
+
+commit 4c34cc5e0f99ced4c7a11d49007bf7a90e2fae7a
+Author: Ricardo Ribalda <ribalda@kernel.org>
+Date:   Fri Jun 12 13:31:11 2015 -0300
+
+    [media] media/i2c/sr030pc30: Remove compat control ops
+    
+    They are no longer used in old non-control-framework
+    bridge drivers.
+    
+    Reported-by: Hans Verkuil <hans.verkuil@cisco.com>
+    Signed-off-by: Ricardo Ribalda Delgado <ricardo.ribalda@gmail.com>
+    Acked-by: Sylwester Nawrocki <s.nawrocki@samsung.com>
+    Signed-off-by: Hans Verkuil <hans.verkuil@cisco.com>
+    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
+
+commit 0b3474f0f61b21fc7f4d2a203cbcc2599a4d3aef
+Author: Hans Verkuil <hverkuil@kernel.org>
+Date:   Mon Jun 8 03:20:15 2015 -0300
+
+    [media] sh-vou: add support for log_status
+    
+    Dump the VOU registers in log_status.
+    
+    Signed-off-by: Hans Verkuil <hans.verkuil@cisco.com>
+    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
+
+commit 57af3ad59d953f300a1fcb143e72d024aff73550
+Author: Hans Verkuil <hverkuil@kernel.org>
+Date:   Sun Jun 7 05:58:05 2015 -0300
+
+    [media] sh-vou: convert to vb2
+    
+    This converts this driver to videobuf2. As usual it is a big and hard to review
+    patch, but this is always a big-bang change.
+    
+    It has been tested with my Renesas board.
+    
+    Signed-off-by: Hans Verkuil <hans.verkuil@cisco.com>
+    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
+
+commit 5c3edcb225d6690000c2563c573984042747b28d
+Author: Hans Verkuil <hverkuil@kernel.org>
+Date:   Sun Jun 7 05:58:04 2015 -0300
+
+    [media] sh-vou: fix bytesperline
+    
+    The bytesperline values were wrong for planar formats where bytesperline is
+    the line length for the first plane.
+    
+    Signed-off-by: Hans Verkuil <hans.verkuil@cisco.com>
+    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
+
+commit 66853ec4e1d096efe406383adc219285e5516af4
+Author: Hans Verkuil <hverkuil@kernel.org>
+Date:   Sun Jun 7 05:58:03 2015 -0300
+
+    [media] sh-vou: let sh_vou_s_fmt_vid_out call sh_vou_try_fmt_vid_out
+    
+    This ensures that both do the same checks, and simplifies s_fmt_vid_out
+    a bit.
+    
+    Signed-off-by: Hans Verkuil <hans.verkuil@cisco.com>
+    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
+
+commit 61fbacc115731d2b0435f959f94ff7eb8c3c1059
+Author: Hans Verkuil <hverkuil@kernel.org>
+Date:   Sun Jun 7 05:58:01 2015 -0300
+
+    [media] sh-vou: replace g/s_crop/cropcap by g/s_selection
+    
+    Implement g/s_selection. The v4l2 core will emulate g/s_crop and
+    cropcap on top of g/s_selection.
+    
+    Signed-off-by: Hans Verkuil <hans.verkuil@cisco.com>
+    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
+
+commit 22df2e7a390f6cb31c6a5b0d8051d0ec83769ed1
+Author: Hans Verkuil <hverkuil@kernel.org>
+Date:   Sun Jun 7 05:58:00 2015 -0300
+
+    [media] sh-vou: fix incorrect initial pixelformat
+    
+    It was set to a format that wasn't supported.
+    
+    Signed-off-by: Hans Verkuil <hans.verkuil@cisco.com>
+    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
+
+commit 4de00d0efe0a7af8e2ef591effa2a559b7cc38a3
+Author: Hans Verkuil <hverkuil@kernel.org>
+Date:   Sun Jun 7 05:57:59 2015 -0300
+
+    [media] sh-vou: support compulsory G/S/ENUM_OUTPUT ioctls
+    
+    Video output drivers must support these ioctls. Otherwise applications
+    cannot deduce that these outputs exist and what capabilities they have.
+    
+    Signed-off-by: Hans Verkuil <hans.verkuil@cisco.com>
+    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
+
+commit c5f98085bf3f1d645aaf76eac7c9ca0e2ab684c6
+Author: Hans Verkuil <hverkuil@kernel.org>
+Date:   Sun Jun 7 05:57:58 2015 -0300
+
+    [media] sh-vou: use v4l2_fh
+    
+    This allows us to drop the use_count and you get free G/S_PRIORITY support.
+    
+    Signed-off-by: Hans Verkuil <hans.verkuil@cisco.com>
+    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
+
+commit d8046ee09f843cb314a660f589a334bce84a7efa
+Author: Hans Verkuil <hverkuil@kernel.org>
+Date:   Sun Jun 7 05:57:57 2015 -0300
+
+    [media] sh-vou: fix querycap support
+    
+    Fix v4l2-compliance errors due to empty driver and bus_info fields.
+    
+    Signed-off-by: Hans Verkuil <hans.verkuil@cisco.com>
+    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
+
+commit 4690271ce14cd4cf4796e0b6631978d151abe8e4
+Author: Hans Verkuil <hverkuil@kernel.org>
+Date:   Sun Jun 7 05:57:56 2015 -0300
+
+    [media] sh-vou: use resource managed calls
+    
+    Simplify the sh-vou clean up by using devm_* were possible.
+    
+    Signed-off-by: Hans Verkuil <hans.verkuil@cisco.com>
+    Cc: Magnus Damm <damm@opensource.se>
+    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
+
+commit 41bdc3cf81c4d0f0dfe09f06ff203dd59d422f37
+Author: Mauro Carvalho Chehab <mchehab@kernel.org>
+Date:   Fri Jul 3 08:35:51 2015 -0300
+
+    [media] vsp1: declar vsp1_pipeline_stopped() as static
+    
+    drivers/media/platform/vsp1/vsp1_video.c:517:6: warning: no previous prototype for 'vsp1_pipeline_stopped' [-Wmissing-prototypes]
+     bool vsp1_pipeline_stopped(struct vsp1_pipeline *pipe)
+          ^
+    
+    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
+
+commit e36f1b19e80dfd89d56a5af8f4b20d2fc170c3fe
+Author: Hans Verkuil <hverkuil@kernel.org>
+Date:   Sun Jun 7 05:57:55 2015 -0300
+
+    [media] clock-sh7724.c: fix sh-vou clock identifier
+    
+    Bitrot has set in for this driver and the sh-vou clock was never enabled,
+    since the clock name in clock-sh7724.c was wrong. It should be sh-vou, not
+    sh-vou.0.
+    
+    Signed-off-by: Hans Verkuil <hans.verkuil@cisco.com>
+    Thanks-to: Geert Uytterhoeven <geert@linux-m68k.org>
+    Cc: Magnus Damm <damm@opensource.se>
+    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
+
+commit 85a0638b7855dfb00dc9b66bc2fdd4276d7dc87c
+Author: Damian Hobson-Garcia <dhobsong@igel.co.jp>
+Date:   Thu May 28 09:59:39 2015 -0300
+
+    [media] v4l: vsp1: Align crop rectangle to even boundary for YUV formats
+    
+    Make sure that there are valid values in the crop rectangle to ensure
+    that the color plane doesn't get shifted when cropping.
+    Since there is no distinction between 12bit and 16bit YUV formats in
+    at the subdev level, use the more restrictive 12bit limits for all YUV
+    formats.
+    
+    Signed-off-by: Damian Hobson-Garcia <dhobsong@igel.co.jp>
+    Signed-off-by: Yoshihiro Kaneko <ykaneko0929@gmail.com>
+    Signed-off-by: Laurent Pinchart <laurent.pinchart+renesas@ideasonboard.com>
+    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
+
+commit 1c991fee30c72ff49bb96558d5f1c14a60230677
+Author: Laurent Pinchart <laurent.pinchart+renesas@ideasonboard.com>
+Date:   Wed Apr 29 16:54:39 2015 -0300
+
+    [media] v4l: vsp1: Fix race condition when stopping pipeline
+    
+    When stopping the pipeline the driver waits for the pipeline state to be
+    set to VSP1_PIPELINE_STOPPED but fails to lock the pipe irqlock to read
+    the state variable protected by the lock. Fix it.
+    
+    Signed-off-by: Laurent Pinchart <laurent.pinchart+renesas@ideasonboard.com>
+    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
+
+commit 139c92866e34bfa4897e644b36147fc86cc7a7a1
+Author: Sei Fumizono <sei.fumizono.jw@hitachi-solutions.com>
+Date:   Sun Mar 15 11:33:07 2015 -0300
+
+    [media] v4l: vsp1: Fix Suspend-to-RAM
+    
+    Fix Suspend-to-RAM so that VSP1 driver continues to work after resuming.
+    
+    In detail,
+      - Fix the judgment of ref count in resuming.
+      - Add stopping VSP1 during suspend.
+    
+    [Refactor the suspend and resume code to lower suspend delay]
+    
+    Signed-off-by: Sei Fumizono <sei.fumizono.jw@hitachi-solutions.com>
+    Signed-off-by: Yoshifumi Hosoya <yoshifumi.hosoya.wj@renesas.com>
+    Signed-off-by: Yoshihiro Kaneko <ykaneko0929@gmail.com>
+    Signed-off-by: Laurent Pinchart <laurent.pinchart+renesas@ideasonboard.com>
+    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
+
+commit 45008ee9295b3ae96d7413ab91871907a671ca82
+Author: Nobuhiro Iwamatsu <nobuhiro.iwamatsu.yj@renesas.com>
+Date:   Wed Jan 28 22:53:55 2015 -0200
+
+    [media] v4l: vsp1: Fix VI6_DPR_ROUTE_FXA_MASK macro
+    
+    FXA bit of VI6_DPR_mod_ROUTE register starts from 16bit. But VI6_DPR_ROUTE_FXA_MASK
+    is set to become start from 8bit. This fixes shift size for VI6_DPR_ROUTE_FXA_MASK.
+    
+    Signed-off-by: Nobuhiro Iwamatsu <nobuhiro.iwamatsu.yj@renesas.com>
+    Signed-off-by: Laurent Pinchart <laurent.pinchart+renesas@ideasonboard.com>
+    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
+
+commit 1aa7890324b497f96f07c20673fae58f26fabfe7
+Author: Nobuhiro Iwamatsu <nobuhiro.iwamatsu.yj@renesas.com>
+Date:   Wed Jan 28 22:53:54 2015 -0200
+
+    [media] v4l: vsp1: Fix VI6_DPR_ROUTE_FP_MASK macro
+    
+    FP bit of VI6_DPR_mod_ROUTE register is 6bit. But VI6_DPR_ROUTE_FP_MASK is set
+    to 0xFF, this will mask until the reserve bit.
+    This fixes size for VI6_DPR_ROUTE_FP_MASK.
+    
+    Signed-off-by: Nobuhiro Iwamatsu <nobuhiro.iwamatsu.yj@renesas.com>
+    Signed-off-by: Laurent Pinchart <laurent.pinchart+renesas@ideasonboard.com>
+    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
+
+commit 03b36e4dcf422a10da8b67bce2ed00b34ec58aac
+Author: Nobuhiro Iwamatsu <nobuhiro.iwamatsu.yj@renesas.com>
+Date:   Wed Jan 28 22:53:53 2015 -0200
+
+    [media] v4l: vsp1: Fix VI6_WPF_SZCLIP_SIZE_MASK macro
+    
+    Clipping size bit of VI6_WPFn _HSZCLIP and VI6_WPFn _VSZCLIP register are from
+    0 bit to 11 bit. But VI6_WPF_SZCLIP_SIZE_MASK is set to 0x1FFF, this will mask
+    until the reserve bits. This fixes size for VI6_WPF_SZCLIP_SIZE_MASK.
+    
+    Signed-off-by: Nobuhiro Iwamatsu <nobuhiro.iwamatsu.yj@renesas.com>
+    Signed-off-by: Laurent Pinchart <laurent.pinchart+renesas@ideasonboard.com>
+    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
+
+commit 63f2f417526fc54191f2b813f72dc1d5322bede8
+Author: Nicholas Mc Guire <hofrat@osadl.org>
+Date:   Sun Jun 7 11:34:40 2015 -0300
+
+    [media] gscpa_m5602: use msecs_to_jiffies for conversions
+    
+    API compliance scanning with coccinelle flagged:
+    ./drivers/media/usb/gspca/m5602/m5602_s5k83a.c:180:9-25:
+             WARNING: timeout (100) seems HZ dependent
+    
+    Numeric constants passed to schedule_timeout() make the effective
+    timeout HZ dependent which makes little sense in a polling loop for
+    the cameras rotation state.
+    Fixed up by converting the constant to jiffies with msecs_to_jiffies()
+    
+    Signed-off-by: Nicholas Mc Guire <hofrat@osadl.org>
+    Signed-off-by: Hans de Goede <hdegoede@redhat.com>
+    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
+
+commit 0a2a89c4acbf2ede9cdcc51d7113091978079b7b
+Author: Dan Carpenter <error27@gmail.com>
+Date:   Thu Jun 4 05:52:26 2015 -0300
+
+    [media] gspca: sn9c2028: remove an unneeded condition
+    
+    We already know status is negative because of the earlier check so there
+    is no need to check again.
+    
+    Signed-off-by: Dan Carpenter <dan.carpenter@oracle.com>
+    Signed-off-by: Hans de Goede <hdegoede@redhat.com>
+    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
+
+commit 387a69243890a51be023aef12d0fdcae343f43f2
+Author: Ricardo Ribalda <ribalda@kernel.org>
+Date:   Fri Jun 12 13:31:18 2015 -0300
+
+    [media] media/radio/saa7706h: Remove compat control ops
+    
+    They are no longer used in old non-control-framework
+    bridge drivers.
+    
+    Reported-by: Hans Verkuil <hans.verkuil@cisco.com>
+    Signed-off-by: Ricardo Ribalda Delgado <ricardo.ribalda@gmail.com>
+    Signed-off-by: Hans Verkuil <hans.verkuil@cisco.com>
+    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
+
+commit 59617e74e20dac9523e34f5461162b19347dacf8
+Author: Ricardo Ribalda <ribalda@kernel.org>
+Date:   Fri Jun 12 13:31:17 2015 -0300
+
+    [media] pci/ivtv/ivtv-gpio: Remove compat control ops
+    
+    They are no longer used in old non-control-framework
+    bridge drivers.
+    
+    Reported-by: Hans Verkuil <hans.verkuil@cisco.com>
+    Signed-off-by: Ricardo Ribalda Delgado <ricardo.ribalda@gmail.com>
+    Signed-off-by: Hans Verkuil <hans.verkuil@cisco.com>
+    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
+
+commit c2527967c5795815d3422f147af767293b3806eb
+Author: Ricardo Ribalda <ribalda@kernel.org>
+Date:   Fri Jun 12 13:31:16 2015 -0300
+
+    [media] i2c/wm8739: Remove compat control ops
+    
+    They are no longer used in old non-control-framework
+    bridge drivers.
+    
+    Reported-by: Hans Verkuil <hans.verkuil@cisco.com>
+    Signed-off-by: Ricardo Ribalda Delgado <ricardo.ribalda@gmail.com>
+    Signed-off-by: Hans Verkuil <hans.verkuil@cisco.com>
+    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
+
+commit f5f24bc3267b3651e8bb026a5669dfe6855ffe63
+Author: Ricardo Ribalda <ribalda@kernel.org>
+Date:   Fri Jun 12 13:31:15 2015 -0300
+
+    [media] media/i2c/tvp7002: Remove compat control ops
+    
+    They are no longer used in old non-control-framework
+    bridge drivers.
+    
+    Reported-by: Hans Verkuil <hans.verkuil@cisco.com>
+    Signed-off-by: Ricardo Ribalda Delgado <ricardo.ribalda@gmail.com>
+    Signed-off-by: Hans Verkuil <hans.verkuil@cisco.com>
+    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
+
+commit e5b40d2e11c3e2ed60ecb70313765d48c7786448
+Author: Ricardo Ribalda <ribalda@kernel.org>
+Date:   Fri Jun 12 13:31:14 2015 -0300
+
+    [media] media/i2c/tvp514x: Remove compat control ops
+    
+    They are no longer used in old non-control-framework
+    bridge drivers.
+    
+    Reported-by: Hans Verkuil <hans.verkuil@cisco.com>
+    Signed-off-by: Ricardo Ribalda Delgado <ricardo.ribalda@gmail.com>
+    Signed-off-by: Hans Verkuil <hans.verkuil@cisco.com>
+    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
+
+commit 8b198c6b8b65ef39c3652972c36a43e04b4482dd
+Author: Ricardo Ribalda <ribalda@kernel.org>
+Date:   Fri Jun 12 13:31:13 2015 -0300
+
+    [media] media/i2c/tlv320aic23: Remove compat control ops
+    
+    They are no longer used in old non-control-framework
+    bridge drivers.
+    
+    Reported-by: Hans Verkuil <hans.verkuil@cisco.com>
+    Signed-off-by: Ricardo Ribalda Delgado <ricardo.ribalda@gmail.com>
+    Signed-off-by: Hans Verkuil <hans.verkuil@cisco.com>
+    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
+
+commit fc1a33fed0274efefbfc5f463a69efbaee4d989f
+Author: Ricardo Ribalda <ribalda@kernel.org>
+Date:   Fri Jun 12 13:31:12 2015 -0300
+
+    [media] media/i2c/tda7432: Remove compat control ops
+    
+    They are no longer used in old non-control-framework
+    bridge drivers.
+    
+    Reported-by: Hans Verkuil <hans.verkuil@cisco.com>
+    Signed-off-by: Ricardo Ribalda Delgado <ricardo.ribalda@gmail.com>
+    Signed-off-by: Hans Verkuil <hans.verkuil@cisco.com>
+    Signed-off-by: Mauro Carvalho Chehab <mchehab@osg.samsung.com>
+
+commit 3cfa008e3cafa90684f84abbfb995cec437a61ea
+Author: Ricardo Ribalda <ribalda@kernel.org>
+Date:   Fri Jun 12 13:31:10 2015 -0300
+
+    [media] media/i2c/saa717x: Remove compat control ops
+    
     They are no longer used in old non-control-framework
     bridge drivers.
     
@@ -2432956,631 +2433647,3 @@ Date:   Wed Sep 11 14:24:27 2013 -0700
     Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
     Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
 
-commit 1735be4b822e8e3808f461372ff3942824790172
-Author: Alexander Shiyan <shc_work@mail.ru>
-Date:   Wed Sep 11 14:24:26 2013 -0700
-
-    drivers/rtc/rtc-ds1742.c: report to RTC core if retrieved time is invalid
-    
-    Let RTC core decide if the retrieved time is invalid, instead of
-    processing errors in the driver.
-    
-    Signed-off-by: Alexander Shiyan <shc_work@mail.ru>
-    Cc: Jingoo Han <jg1.han@samsung.com>
-    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
-    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
-
-commit 2cbc21877adf6adc69ca1fbc5fd1edbd7e1e3c59
-Author: Alexander Shiyan <shc_work@mail.ru>
-Date:   Wed Sep 11 14:24:25 2013 -0700
-
-    drivers/rtc/rtc-ds1742.c: remove unused field "rtc" from private structure
-    
-    Private field "rtc" is not used outside "probe", so there is no reason to
-    keep it.
-    
-    Signed-off-by: Alexander Shiyan <shc_work@mail.ru>
-    Cc: Jingoo Han <jg1.han@samsung.com>
-    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
-    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
-
-commit 25e2818e385cf3e3198599307f08e044a7c1be97
-Author: Alexander Shiyan <shc_work@mail.ru>
-Date:   Wed Sep 11 14:24:24 2013 -0700
-
-    drivers/rtc/rtc-ds1742.c: use devm_ioremap_resource()
-    
-    Replace devm_request_mem_region() and devm_ioremap() with
-    devm_ioremap_resource().
-    
-    Signed-off-by: Alexander Shiyan <shc_work@mail.ru>
-    Cc: Jingoo Han <jg1.han@samsung.com>
-    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
-    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
-
-commit 28984c7d94c27b993d09d4f2a1a2c36bfd26fd23
-Author: Xianglong Du <Xianglong.Du@csr.com>
-Date:   Wed Sep 11 14:24:23 2013 -0700
-
-    drivers/rtc/rtc-sirfsoc.c: fix kernel warning during wakeup
-    
-    enable_irq_wake() might fail, if so, we will see kernel warning in resume
-    entries due to it always calls disable_irq_wake().
-    
-      WARNING: at kernel/irq/manage.c:529 irq_set_irq_wake+0xc4/0xf0()
-      Unbalanced IRQ 52 wake disable
-      Modules linked in: ipv6 libcomposite configfs
-      CPU: 0 PID: 1591 Comm: ash Tainted: G        W    3.10.0-00854-gdbd86d4-dirty #100
-        (unwind_backtrace+0x0/0xf8) from (show_stack+0x10/0x14)
-        (show_stack+0x10/0x14) from (warn_slowpath_common+0x54/0x68)
-        (warn_slowpath_common+0x54/0x68) from (warn_slowpath_fmt+0x30/0x40)
-        (warn_slowpath_fmt+0x30/0x40) from (irq_set_irq_wake+0xc4/0xf0)
-        (irq_set_irq_wake+0xc4/0xf0) from (sirfsoc_rtc_restore+0x30/0x38)
-        (sirfsoc_rtc_restore+0x30/0x38) from (platform_pm_restore+0x2c/0x50)
-        (platform_pm_restore+0x2c/0x50) from (dpm_run_callback.clone.6+0x30/0xb0)
-        (dpm_run_callback.clone.6+0x30/0xb0) from (device_resume+0x88/0x134)
-        (device_resume+0x88/0x134) from (dpm_resume+0x114/0x230)
-        (dpm_resume+0x114/0x230) from (hibernation_snapshot+0x178/0x1d0)
-        (hibernation_snapshot+0x178/0x1d0) from (hibernate+0x130/0x1dc)
-        (hibernate+0x130/0x1dc) from (state_store+0xb4/0xc0)
-        (state_store+0xb4/0xc0) from (kobj_attr_store+0x14/0x20)
-        (kobj_attr_store+0x14/0x20) from (sysfs_write_file+0xfc/0x17c)
-        (sysfs_write_file+0xfc/0x17c) from (vfs_write+0xc8/0x194)
-        (vfs_write+0xc8/0x194) from (SyS_write+0x40/0x6c)
-        (SyS_write+0x40/0x6c) from (ret_fast_syscall+0x0/0x30)
-    
-    To avoid unbalanced "IRQ wake disable", ensure that disable_irq_wake() is
-    called only when enable_irq_wake() have been successfully enabled.
-    
-    Signed-off-by: Xianglong Du <Xianglong.Du@csr.com>
-    Signed-off-by: Barry Song <Baohua.Song@csr.com>
-    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
-    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
-
-commit 0ebbf4397664d66f3e35503f2f3778a5e6377cbf
-Author: Jingoo Han <jg1.han@samsung.com>
-Date:   Wed Sep 11 14:24:22 2013 -0700
-
-    drivers/rtc/rtc-nuc900.c: use NULL instead of 0
-    
-    check_rtc_access_enable() returns pointer, thus NULL should be used
-    instead of 0 in order to fix the following sparse warning:
-    
-      drivers/rtc/rtc-nuc900.c:102:16: warning: Using plain integer as NULL pointer
-    
-    Signed-off-by: Jingoo Han <jg1.han@samsung.com>
-    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
-    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
-
-commit 1748cbf7f7c464593232cde914f5a103181a83b5
-Author: Sangjung Woo <sangjung.woo@samsung.com>
-Date:   Wed Sep 11 14:24:21 2013 -0700
-
-    drivers/rtc/rtc-max77686.c: Fix wrong register
-    
-    Fix a read of the wrong register when checking whether the RTC timer has
-    reached the alarm time.
-    
-    Signed-off-by: Sangjung Woo <sangjung.woo@samsung.com>
-    Signed-off-by: Myugnjoo Ham <myungjoo.ham@samsung.com>
-    Reviewed-by: Jonghwa Lee <jonghwa3.lee@samsung.com>
-    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
-    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
-
-commit 7707bda3ee4aa4415090755c22e5a9c03fc530dc
-Author: Alexander Holler <holler@ahsoftware.de>
-Date:   Wed Sep 11 14:24:20 2013 -0700
-
-    drivers/rtc/rtc-hid-sensor-time.c: improve error handling when rtc register fails
-    
-    Stop processing hid input when registering the RTC fails and handle a NULL
-    returned from devm_rtc_device_register() as a failure too.
-    
-    Signed-off-by: Alexander Holler <holler@ahsoftware.de>
-    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
-    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
-
-commit 666a584d3a765a914642f80deef7a33fb309df5d
-Author: Laxman Dewangan <ldewangan@nvidia.com>
-Date:   Wed Sep 11 14:24:19 2013 -0700
-
-    drivers/rtc/rtc-palmas.c: support for backup battery charging
-    
-    Palmas series device like TPS65913, TPS80036 supports the backup battery
-    for powering the RTC when no other energy source is available.
-    
-    The backup battery is optional, connected to the VBACKUP pin, and can be
-    nonrechargeable or rechargeable.  The rechargeable battery can be charged
-    from the system supply using the backup battery charger.
-    
-    Add support for enabling charging of this backup battery.  Also add the DT
-    binding document and the new properties to have this support.
-    
-    Signed-off-by: Laxman Dewangan <ldewangan@nvidia.com>
-    Reviewed-by: Felipe Balbi <balbi@ti.com>
-    Acked-by: Kumar Gala <galak@codeaurora.org>
-    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
-    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
-
-commit 8af750e3f5ca21eaa5595a96a4cf5eaa996deed4
-Author: Hebbar Gururaja <gururaja.hebbar@ti.com>
-Date:   Wed Sep 11 14:24:18 2013 -0700
-
-    drivers/rtc/rtc-omap.c: add rtc wakeup support to alarm events
-    
-    On some platforms (like AM33xx), a special register (RTC_IRQWAKEEN) is
-    available to enable Alarm Wakeup feature.  This register needs to be
-    properly handled for the rtcwake to work properly.
-    
-    Platforms using such IP should set "ti,am3352-rtc" in rtc device dt
-    compatibility node.
-    
-    Signed-off-by: Hebbar Gururaja <gururaja.hebbar@ti.com>
-    Acked-by: Kevin Hilman <khilman@linaro.org>
-    Acked-by: Sekhar Nori <nsekhar@ti.com>
-    Cc: Grant Likely <grant.likely@linaro.org>
-    Cc: Rob Herring <rob.herring@calxeda.com>
-    Cc: Rob Landley <rob@landley.net>
-    Cc: Alessandro Zummo <a.zummo@towertech.it>
-    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
-    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
-
-commit 453b4c6db59f7f6411a0b5eb58389a1fa129cc9a
-Author: Jonas Jensen <jonas.jensen@gmail.com>
-Date:   Wed Sep 11 14:24:17 2013 -0700
-
-    rtc: add MOXA ART RTC driver
-    
-    Add RTC driver for MOXA ART SoCs.
-    
-    Signed-off-by: Jonas Jensen <jonas.jensen@gmail.com>
-    Reviewed-by: Mark Brown <broonie@linaro.org>
-    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
-    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
-
-commit 4540bae9cd8c03ec4a26eacad468d2f2f2e85cbb
-Author: Sachin Kamat <sachin.kamat@linaro.org>
-Date:   Wed Sep 11 14:24:16 2013 -0700
-
-    drivers/rtc/rtc-pcf2127.c: remove empty function
-    
-    The 'remove' function is empty and does not do anything.  Delete it.
-    
-    Signed-off-by: Sachin Kamat <sachin.kamat@linaro.org>
-    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
-    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
-
-commit ae259925bc8e4880e861b29d166000240dde93de
-Author: Alexander Holler <holler@ahsoftware.de>
-Date:   Wed Sep 11 14:24:15 2013 -0700
-
-    drivers/rtc/rtc-hid-sensor-time.c: add module alias to let the module load automatically
-    
-    In order to get the module automatically loaded by hotplug mechanisms a
-    MODULE_DEVICE_TABLE is needed.
-    
-    Therefore add one.
-    
-    This makes it also possible to use a module name other than
-    HID-SENSOR-2000a0 which isn't very descriptive in kernel messages.
-    
-    Signed-off-by: Alexander Holler <holler@ahsoftware.de>
-    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
-    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
-
-commit 63c40436a1afc837f3ace6b5a39c547bc91c20bc
-Author: Heiko Carstens <hca@linux.ibm.com>
-Date:   Wed Sep 11 14:24:14 2013 -0700
-
-    s390/kprobes: add support for pc-relative long displacement instructions
-    
-    With the general-instruction extension facility (z10) a couple of
-    instructions with a pc-relative long displacement were introduced.  The
-    kprobes support for these instructions however was never implemented.
-    
-    In result, if anybody ever put a probe on any of these instructions the
-    result would have been random behaviour after the instruction got executed
-    within the insn slot.
-    
-    So lets add the missing handling for these instructions.  Since all of the
-    new instructions have 32 bit signed displacement the easiest solution is
-    to allocate an insn slot that is within the same 2GB area like the
-    original instruction and patch the displacement field.
-    
-    Signed-off-by: Heiko Carstens <heiko.carstens@de.ibm.com>
-    Reviewed-by: Masami Hiramatsu <masami.hiramatsu.pt@hitachi.com>
-    Cc: Ananth N Mavinakayanahalli <ananth@in.ibm.com>
-    Cc: Ingo Molnar <mingo@kernel.org>
-    Cc: Martin Schwidefsky <schwidefsky@de.ibm.com>
-    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
-    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
-
-commit af96397de8600232effbff43dc8b4ca20ddc02b1
-Author: Heiko Carstens <hca@linux.ibm.com>
-Date:   Wed Sep 11 14:24:13 2013 -0700
-
-    kprobes: allow to specify custom allocator for insn caches
-    
-    The current two insn slot caches both use module_alloc/module_free to
-    allocate and free insn slot cache pages.
-    
-    For s390 this is not sufficient since there is the need to allocate insn
-    slots that are either within the vmalloc module area or within dma memory.
-    
-    Therefore add a mechanism which allows to specify an own allocator for an
-    own insn slot cache.
-    
-    Signed-off-by: Heiko Carstens <heiko.carstens@de.ibm.com>
-    Acked-by: Masami Hiramatsu <masami.hiramatsu.pt@hitachi.com>
-    Cc: Ananth N Mavinakayanahalli <ananth@in.ibm.com>
-    Cc: Ingo Molnar <mingo@kernel.org>
-    Cc: Martin Schwidefsky <schwidefsky@de.ibm.com>
-    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
-    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
-
-commit c802d64a356b5cf349121ac4c5e005f037ce548d
-Author: Heiko Carstens <hca@linux.ibm.com>
-Date:   Wed Sep 11 14:24:11 2013 -0700
-
-    kprobes: unify insn caches
-    
-    The current kpropes insn caches allocate memory areas for insn slots
-    with module_alloc().  The assumption is that the kernel image and module
-    area are both within the same +/- 2GB memory area.
-    
-    This however is not true for s390 where the kernel image resides within
-    the first 2GB (DMA memory area), but the module area is far away in the
-    vmalloc area, usually somewhere close below the 4TB area.
-    
-    For new pc relative instructions s390 needs insn slots that are within
-    +/- 2GB of each area.  That way we can patch displacements of
-    pc-relative instructions within the insn slots just like x86 and
-    powerpc.
-    
-    The module area works already with the normal insn slot allocator,
-    however there is currently no way to get insn slots that are within the
-    first 2GB on s390 (aka DMA area).
-    
-    Therefore this patch set modifies the kprobes insn slot cache code in
-    order to allow to specify a custom allocator for the insn slot cache
-    pages.  In addition architecure can now have private insn slot caches
-    withhout the need to modify common code.
-    
-    Patch 1 unifies and simplifies the current insn and optinsn caches
-            implementation. This is a preparation which allows to add more
-            insn caches in a simple way.
-    
-    Patch 2 adds the possibility to specify a custom allocator.
-    
-    Patch 3 makes s390 use the new insn slot mechanisms and adds support for
-            pc-relative instructions with long displacements.
-    
-    This patch (of 3):
-    
-    The two insn caches (insn, and optinsn) each have an own mutex and
-    alloc/free functions (get_[opt]insn_slot() / free_[opt]insn_slot()).
-    
-    Since there is the need for yet another insn cache which satifies dma
-    allocations on s390, unify and simplify the current implementation:
-    
-    - Move the per insn cache mutex into struct kprobe_insn_cache.
-    - Move the alloc/free functions to kprobe.h so they are simply
-      wrappers for the generic __get_insn_slot/__free_insn_slot functions.
-      The implementation is done with a DEFINE_INSN_CACHE_OPS() macro
-      which provides the alloc/free functions for each cache if needed.
-    - move the struct kprobe_insn_cache to kprobe.h which allows to generate
-      architecture specific insn slot caches outside of the core kprobes
-      code.
-    
-    Signed-off-by: Heiko Carstens <heiko.carstens@de.ibm.com>
-    Cc: Masami Hiramatsu <masami.hiramatsu.pt@hitachi.com>
-    Cc: Ananth N Mavinakayanahalli <ananth@in.ibm.com>
-    Cc: Ingo Molnar <mingo@kernel.org>
-    Cc: Martin Schwidefsky <schwidefsky@de.ibm.com>
-    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
-    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
-
-commit ae79744975cb0b3b9c469fe1a05db37d2943c863
-Author: Jean Delvare <jdelvare@suse.de>
-Date:   Wed Sep 11 14:24:10 2013 -0700
-
-    firmware/dmi_scan: drop OOM messages
-    
-    As reported by Joe Perches: OOM messages generally aren't useful.
-    dmi_alloc is either a trivial front-end to kzalloc, and kzalloc already
-    does a dump_stack() when OOM, or for x86, dmi_alloc uses extend_brk
-    which BUGs when unsuccessful.
-    
-    So we can remove all 6 such log messages in the dmi_scan driver, to
-    shrink the binary size (by 528 bytes on x86_64.)
-    
-    Signed-off-by: Jean Delvare <jdelvare@suse.de>
-    Reported-by: Joe Perches <joe@perches.com>
-    Cc: Ben Hutchings <ben@decadent.org.uk>
-    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
-    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
-
-commit ffbbb96dd7570b9aafd426cd77a7ee03d224cabf
-Author: Jean Delvare <jdelvare@suse.de>
-Date:   Wed Sep 11 14:24:09 2013 -0700
-
-    firmware/dmi_scan: constify strings
-    
-    Add const to all DMI string pointers where this is possible.  This fixes a
-    checkpatch warning.
-    
-    Signed-off-by: Jean Delvare <jdelvare@suse.de>
-    Cc: Joe Perches <joe@perches.com>
-    Cc: Ben Hutchings <ben@decadent.org.uk>
-    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
-    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
-
-commit 02d9c47f1bf2304d6482e1e69e00c06791d86908
-Author: Jean Delvare <jdelvare@suse.de>
-Date:   Wed Sep 11 14:24:08 2013 -0700
-
-    firmware/dmi_scan: fix most checkpatch errors and warnings
-    
-    Fix all errors and trivial warnings reported by checkpatch for file
-    drivers/firmware/dmi_scan.c.
-    
-    Signed-off-by: Jean Delvare <jdelvare@suse.de>
-    Cc: Joe Perches <joe@perches.com>
-    Cc: Ben Hutchings <ben@decadent.org.uk>
-    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
-    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
-
-commit 3d267f24d4c7bcc829ce9daa92e41c3f390c95dd
-Author: Jean Delvare <jdelvare@suse.de>
-Date:   Wed Sep 11 14:24:07 2013 -0700
-
-    firmware/dmi_scan: drop obsolete comment
-    
-    This comment predates the introduction of early_ioremap.  Since then the
-    missing calls to dmi_iounmap have been added by Ingo and Yinghai in
-    commits 0d64484f7ea1 ("x86: fix DMI ioremap leak") and 3212bff370c2
-    ("x86: left over fix for leak of early_ioremp in dmi_scan") .  That was
-    over 5 years ago so it is about time to drop this now misleading
-    comment.
-    
-    Signed-off-by: Jean Delvare <jdelvare@suse.de>
-    Cc: Ingo Molnar <mingo@kernel.org>
-    Cc: Yinghai Lu <yinghai@kernel.org>
-    Cc: Joe Perches <joe@perches.com>
-    Cc: Ben Hutchings <ben@decadent.org.uk>
-    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
-    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
-
-commit 91cf5ab60ff82ecf4550a596867787c1e360dd3f
-Author: Eric Dumazet <edumazet@kernel.org>
-Date:   Wed Sep 11 14:24:06 2013 -0700
-
-    epoll: add a reschedule point in ep_free()
-    
-    ep_free() might iterate on a huge set of epitems and hold cpu too long.
-    Add two cond_resched() in order to yield cpu to other tasks.  This is safe
-    as we only hold mutexes in this function.
-    
-    Signed-off-by: Eric Dumazet <edumazet@google.com>
-    Cc: Al Viro <viro@ZenIV.linux.org.uk>
-    Cc: Theodore Ts'o <tytso@mit.edu>
-    Acked-by: Eric Wong <normalperson@yhbt.net>
-    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
-    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
-
-commit 8716de383b82f16d920513138f1691e40ef5a9e3
-Author: Joe Perches <joe@perches.com>
-Date:   Wed Sep 11 14:24:05 2013 -0700
-
-    checkpatch: add test for positional misuse of section specifiers like __initdata
-    
-    As discussed recently on the arm [1] and lm-sensors [2] lists, it is
-    possible to use section markers on variables in a way which gcc doesn't
-    understand (or at least not the way the developer intended):
-    
-    static struct __initdata samsung_pll_clock exynos4_plls[nr_plls] = {
-    
-    does NOT put exynos4_plls in the .initdata section.  The __initdata marker
-    can be virtually anywhere on the line, EXCEPT right after "struct".  The
-    preferred location is before the "=" sign if there is one, or before the
-    trailing ";" otherwise.
-    
-    [1] http://permalink.gmane.org/gmane.linux.ports.arm.kernel/258149
-    [2] http://lists.lm-sensors.org/pipermail/lm-sensors/2013-August/039836.html
-    
-    So, update checkpatch to find these misuses and report an error when it's
-    immediately after struct or union, and a warning when it's otherwise not
-    immediately before the ; or =.
-    
-    A similar patch was suggested by Andi Kleen
-    https://lkml.org/lkml/2013/8/5/648
-    
-    Signed-off-by: Joe Perches <joe@perches.com>
-    Suggested-by: Jean Delvare <khali@linux-fr.org>
-    Tested-by: Guenter Roeck <linux@roeck-us.net>
-    Cc: Andi Kleen <andi@firstfloor.org>
-    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
-    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
-
-commit 58cb3cf66cc6330910316abb1dc7a7aa78917a27
-Author: Joe Perches <joe@perches.com>
-Date:   Wed Sep 11 14:24:04 2013 -0700
-
-    checkpatch: fix perl version 5.12 and earlier incompatibility
-    
-    A previous patch ("checkpatch: add --types option to report only
-    specific message types") uses a perl syntax introduced in perl version
-    5.14.
-    
-    Use the backward compatible perl syntax instead.
-    
-    Signed-off-by: Joe Perches <joe@perches.com>
-    Reported-by: Julia Lawall <julia.lawall@lip6.fr>
-    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
-    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
-
-commit 1b5539b1ffbdcf7113eebea7f37141d4468d9070
-Author: Joe Perches <joe@perches.com>
-Date:   Wed Sep 11 14:24:03 2013 -0700
-
-    checkpatch: reduce runtime/cpu time used
-    
-    There are some cases where checkpatch can take a long time to complete.
-    Reduce the likelihood of this long run-time by adding a new test for lines
-    with and without comments and eliminating checks on lines with only
-    comments.
-    
-    This reduces the number of "ctx_statement_block" calls, and also the
-    number of tests of $stat, which is now undefined for these blank lines.
-    
-    One test in particular, the "check for switch/default statements without a
-    break", could take an extremely long time to parse as it tries to skip
-    interleaving comments within the ctx_statement_block/$stat and that could
-    be done multiple times unnecessarily.
-    
-    A small test case taken from cfg80211.h before this patch would take
-    1000's of seconds to run, now it's just a couple seconds.
-    
-    Signed-off-by: Joe Perches <joe@perches.com>
-    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
-    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
-
-commit b34c648bb33ca143b98851fd7fe7250f1875c463
-Author: Joe Perches <joe@perches.com>
-Date:   Wed Sep 11 14:24:01 2013 -0700
-
-    checkpatch: better --fix of SPACING errors.
-    
-    Previous attempt at fixing SPACING errors could make a hash of several
-    defects.
-    
-    This patch should make --fix be a lot better at correcting these defects.
-    
-    Trim left and right sides of these defects appropriately instead of a
-    somewhat random attempt at it.
-    
-    Trim left spaces from any following bit of the modified line when only a
-    single space is required around an operator.
-    
-    Signed-off-by: Joe Perches <joe@perches.com>
-    Cc: Phil Carmody <phil.carmody@partner.samsung.com>
-    Cc: Andy Whitcroft <apw@canonical.com>
-    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
-    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
-
-commit f95a7e6a462ed1338bd576ccb557ff86772a0776
-Author: Joe Perches <joe@perches.com>
-Date:   Wed Sep 11 14:24:00 2013 -0700
-
-    checkpatch: ignore #define TRACE_<foo> macros
-    
-    The tracing subsystem uses slightly odd #defines to set path/directory
-    locations for include files.
-    
-    These #defines can cause false positives for the complex macro tests so
-    add exclusions for these specific #defines (TRACE_SYSTEM,
-    TRACE_INCLUDE_FILE, TRACE_INCLUDE_PATH).
-    
-    Signed-off-by: Joe Perches <joe@perches.com>
-    Cc: Sarah Sharp <sarah.a.sharp@linux.intel.com>
-    Cc: Li Zefan <lizefan@huawei.com>
-    Cc: Andy Whitcroft <apw@canonical.com>
-    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
-    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
-
-commit 91bfe4843dff4426ca3a0dd1dab8454c1534022d
-Author: Joe Perches <joe@perches.com>
-Date:   Wed Sep 11 14:23:59 2013 -0700
-
-    checkpatch: add --types option to report only specific message types
-    
-    Add a --types convenience option to show only specific message types.
-    Combined with the --fix option, this can produce specific suggested
-    formatting patches to files.
-    
-    Signed-off-by: Joe Perches <joe@perches.com>
-    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
-    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
-
-commit 61135e966367eda5056504ffd2f7518eaf77e25b
-Author: Joe Perches <joe@perches.com>
-Date:   Wed Sep 11 14:23:59 2013 -0700
-
-    checkpatch: fix networking kernel-doc block comment defect
-    
-    checkpatch can generate a false positive when inserting a new kernel-doc
-    block and function above an existing kernel-doc block.
-    
-    Fix it by checking that the context line is also a newly inserted line.
-    
-    Signed-off-by: Joe Perches <joe@perches.com>
-    Reported-by: Darren Hart <dvhart@linux.intel.com>
-    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
-    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
-
-commit 70dc8a48357ce630d8a76887a9a36f0d34c8caf2
-Author: Joe Perches <joe@perches.com>
-Date:   Wed Sep 11 14:23:58 2013 -0700
-
-    checkpatch: warn when using extern with function prototypes in .h files
-    
-    Using the extern keyword on function prototypes is superfluous visual
-    noise so suggest removing it.
-    
-    Using extern can cause unnecessary line wrapping at 80 columns and
-    unnecessarily long multi-line function prototypes.
-    
-    Signed-off-by: Joe Perches <joe@perches.com>
-    Suggested-by: Hannes Frederic Sowa <hannes@stressinduktion.org>
-    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
-    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
-
-commit 7e51f1979237e01bcd4e04e434c5da79151f08f8
-Author: Joe Perches <joe@perches.com>
-Date:   Wed Sep 11 14:23:57 2013 -0700
-
-    checkpatch: check for duplicate signatures
-    
-    Emit a warning when a signature is used more than once.
-    
-    Signed-off-by: Joe Perches <joe@perches.com>
-    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
-    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
-
-commit d62a201f24cba74e2fbf9f6f7af86ff5f5e276fc
-Author: Dave Hansen <dave.hansen@linux.intel.com>
-Date:   Wed Sep 11 14:23:56 2013 -0700
-
-    checkpatch: enforce sane perl version
-    
-    I got a bug report from a couple of users who said checkpatch.pl was
-    broken for them.  It was erroring out on fairly random lines most commonly
-    with messages like:
-    
-            Nested quantifiers in regex; marked by <--HERE in m/(\((?:[^\(\)]++ <-- HERE |(?-1))*\))/ at ./checkpatch.pl line 340.
-    
-    The bug reporter was running a version of perl 5.8 which was end-of-lifed
-    in 2008: http://www.cpan.org/src/.  Versions of perl this old are at
-    _best_ quite untested.  At worst, they are crusty and known to be
-    completely broken.
-    
-    If folks have a system _that_ old, then we should have mercy on them and
-    give them a half-decent error message rather than fail with nutty error
-    messages.
-    
-    This patch enforces that checkpatch.pl is run with perl 5.10, which was
-    end-of-lifed in 2009.  The new --ignore-perl-version command-line switch
-    will let folks override this if they want.
-    
-    Signed-off-by: Dave Hansen <dave.hansen@linux.intel.com>
-    Cc: Joe Perches <joe@perches.com>
-    Cc: Andy Whitcroft <apw@shadowen.org>
-    Signed-off-by: Andrew Morton <akpm@linux-foundation.org>
-    Signed-off-by: Linus Torvalds <torvalds@linux-foundation.org>
-
-commit 7e781f67df436b67753a65436c0fef0a0ebf5043
-Author: Joe Perches <joe@perches.com>
-Date:   Wed Sep 11 14:23:55 2013 -0700
-
-    checkpatch: check CamelCase by word, not by $Lval
-    
